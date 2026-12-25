@@ -17,7 +17,7 @@
    Nei testi si puo' usare <b>...</b> per i nomi dei pulsanti. */
 window.MANUALE = {
     tool: 'il baldOcchiale',
-    versione: '1.01.026',
+    versione: '1.01.027',
 
     presentazione: {
         titolo: [`Che montagna è quella?`, `Which mountain is that?`],
@@ -43,7 +43,7 @@ window.MANUALE = {
                     [`Aspetta che finiscano i calcoli: in alto leggi a che punto sono. La prima volta in una zona si scaricano terreno e vette, quindi serve la connessione.`, `Wait for the calculations to finish: the progress is shown at the top. The first time in an area it downloads terrain and peaks, so you need a connection.`],
                     [`Gira su te stesso: il panorama ti segue.`, `Turn around: the panorama follows you.`]
                 ] },
-                { nome: [`Le schede`, `The tabs`], testo: [`Panorama, Fotocamera e Preferiti si aprono dalla barra, in basso in verticale e a sinistra in orizzontale. Il Setup si apre dalla rotella delle impostazioni.`, `Panorama, Camera and Favourites open from the bar, at the bottom in portrait and on the left in landscape. Setup opens from the settings gear.`] },
+                { nome: [`Le schede`, `The tabs`], testo: [`Panorama, Fotocamera e Preferiti si aprono dalla barra, in basso in verticale e a sinistra in orizzontale. Il Setup si apre dalla rotella delle impostazioni; toccandola di nuovo si chiude.`, `Panorama, Camera and Favourites open from the bar, at the bottom in portrait and on the left in landscape. Setup opens from the settings gear; tap it again to close.`] },
                 { nome: [`Indietro`, `Back`], testo: [`Chiude i dettagli aperti o porta alla scheda di prima. All'ultimo passo chiede conferma prima di chiudere.`, `Closes any open details or takes you to the previous tab. At the last step it asks before closing.`] },
                 { nome: [`Quando ti sposti`, `When you move`], testo: [`Oltre i 300 metri il panorama si ricalcola da solo per la nuova posizione.`, `Beyond 300 metres the panorama is recalculated by itself for the new position.`] },
                 { nome: [`Quanto è preciso`, `How accurate it is`], testo: [`Le vette visibili sono calcolate dalla forma del terreno. Nuvole, foschia, alberi e case non sono considerati: una montagna con il nome può essere nascosta. Non usarlo come unico strumento per orientarti in montagna.`, `Visible peaks are worked out from the shape of the terrain. Clouds, haze, trees and houses are not considered: a named mountain may be hidden. Do not use it as your only means of finding your way in the mountains.`] }

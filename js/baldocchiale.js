@@ -153,8 +153,17 @@
   $('#dlgNo').addEventListener('click', () => { $('#dialog').classList.remove('on'); dlgYes = null; });
   $('#dlgYes').addEventListener('click', () => { $('#dialog').classList.remove('on'); const f = dlgYes; dlgYes = null; if (f) f(); });
 
-  document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => go(t.dataset.page)));
-  $('#btnSetup').addEventListener('click', () => go('setup'));
+  document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => t.dataset.page === 'setup' ? toggleSetup() : go(t.dataset.page)));
+  /* rotella: apre il Setup; toccata di nuovo lo chiude e torna alla scheda di prima, come "indietro" */
+  let closingSetup = false;
+  window.addEventListener('popstate', () => { closingSetup = false; });
+  function toggleSetup() {
+    if (st.page !== 'setup') { go('setup'); return; }
+    if (closingSetup) return;
+    closingSetup = true;
+    history.back();
+  }
+  $('#btnSetup').addEventListener('click', toggleSetup);
 
   /* niente zoom della pagina con il pizzico o il doppio tocco */
   document.addEventListener('gesturestart', e => e.preventDefault());
