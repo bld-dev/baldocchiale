@@ -1,0 +1,42 @@
+il baldOcchiale — vette da Geofabrik
+====================================
+
+SENZA PC, con GitHub (anche dal telefono):
+   repository baldocchiale -> Actions -> Scarica vette -> Run workflow
+   si scrivono le regioni separate da uno spazio, per esempio:
+   europe/france/corse europe/croatia
+   Le vette nuove si uniscono a quelle nella cartella data/ del repository.
+   Poi, per portarle sul sito: repository baldofabioscotti.it -> Actions -> Aggiorna app -> baldocchiale
+
+Con il PC Linux: tutto quello che segue.
+
+Prendere lo script dal PC (è sul sito):
+   wget https://www.baldofabioscotti.it/apps/baldocchiale/strumenti/vette_baldocchiale.py
+
+Serve (una volta sola):
+   sudo apt install osmium-tool wget
+
+Lavorare in una cartella vuota, non dentro quella del sito: lo script ricrea da capo
+la cartella apps/baldocchiale/data/vette/.
+
+Italia e Alpi (aggiornamento, per esempio una volta l'anno):
+   python3 vette_baldocchiale.py
+
+Un'area fuori dall'Europa (qualsiasi regione di download.geofabrik.de):
+   python3 vette_baldocchiale.py --regione asia/nepal
+   python3 vette_baldocchiale.py --regione south-america/peru --regione south-america/bolivia
+   Il percorso è quello dell'indirizzo Geofabrik senza "-latest.osm.pbf":
+   https://download.geofabrik.de/asia/nepal-latest.osm.pbf  ->  asia/nepal
+
+Lo script legge l'elenco già pubblicato sul sito e ci AGGIUNGE la nuova area.
+I riquadri che ci sono già (confini tra due regioni) vengono uniti: non si perde nessuna vetta.
+Se il sito non risponde lo script si ferma senza scrivere niente.
+Una vetta cancellata da OpenStreetMap resta quindi nei riquadri del sito.
+Alla fine c'è uno zip (per esempio baldocchiale-vette-nepal.zip) con i riquadri
+nuovi e l'elenco completo: si carica ed estrae nella radice del sito.
+Va caricato PRIMA di lanciare lo script per un'altra regione, altrimenti il secondo
+elenco non contiene la prima (oppure si mettono più --regione nello stesso comando).
+
+Spazio: il file di una regione va da poche centinaia di MB a qualche GB
+(lo vedi sulla pagina di Geofabrik prima di scaricare). Dopo l'estrazione
+i file .osm.pbf e .geojsonseq si possono cancellare.

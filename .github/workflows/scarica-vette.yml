@@ -1,0 +1,30 @@
+# Aggiunge le vette di altre regioni alla cartella data/. Solo a mano: Actions -> Scarica vette -> Run workflow.
+# Il lavoro lo fa strumenti/vette_baldocchiale.py. Le regioni si elaborano una alla volta e ognuna si salva appena finita:
+# se una non riesce, quelle prima restano salvate. Il sito non cambia: per aggiornarlo usare "Aggiorna app" in baldofabioscotti.it.
+name: Scarica vette
+on:
+  workflow_dispatch:
+    inputs:
+      regioni:
+        description: Regioni di download.geofabrik.de separate da uno spazio
+        type: string
+        required: true
+        default: europe/france/corse
+permissions:
+  contents: write          # per salvare le vette in data/
+concurrency:
+  group: scarica-vette
+  cancel-in-progress: false
+jobs:
+  scarica:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Programmi
+        run: sudo apt-get update -q && sudo apt-get install -y -q osmium-tool wget
+      - name: Vette
+        env:
+          REGIONI: ${{ inputs.regioni }}
+        run: bash .github/scarica-vette.sh
