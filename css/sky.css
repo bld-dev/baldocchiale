@@ -1,0 +1,58 @@
+/* sky.css - tema Sky del baldOcchiale: colori del cielo, titolo a due colori, riquadri di vetro. Sempre scuro.
+   Si carica per ultimo (dopo css/baldocchiale.css e css/manuale.css) e cambia solo l'aspetto.
+   I colori del panorama disegnato sono in js/baldocchiale.js (COLORI). */
+
+/* ---------------- IMPOSTAZIONI ---------------- */
+:root {
+  --sky-alto: #15466c;      /* cielo in alto: uguale a theme-color (barra del telefono) */
+  --sky-basso: #1b4c6e; --sky-fondo: #123a57;
+  --sky-nome: #8fd0ff;      /* seconda parte del titolo */
+  --sky-su: #0c2238;        /* scritte sui pulsanti pieni */
+  --sky-barra: #1d5074; --sky-finestra: #1f5478;
+  --c: #c9e9ff; --c-dim: rgba(255, 255, 255, .22);
+  --bg: #15466c; --panel: rgba(255, 255, 255, .09); --panel2: rgba(255, 255, 255, .13); --line: rgba(255, 255, 255, .17);
+  --txt: #ffffff; --muted: #d5e8f6; --danger: #ffb0a8;
+  --top-h: 66px;
+}
+
+/* ================ PARTE TECNICA ================ */
+html { background: linear-gradient(180deg, var(--sky-alto) 66px, var(--sky-basso) 65%, var(--sky-fondo)) fixed; }
+body { background: none; }
+
+/* titolo: "il" sottile, "bald" bianco, il resto azzurro; la lente senza alone */
+.title { font-weight: 800; letter-spacing: -.03em; }
+.title .t-il { font-weight: 400; } .title .t-name { color: var(--sky-nome); }
+.title .lens .ring { stroke: var(--sky-nome); filter: none; }
+#topbar { border-bottom: 0; } #topbar .title, .testata a.title { font-size: 1.95rem; }
+.testata { border-bottom: 0; }
+@media (max-width: 350px) { #topbar .title, .testata a.title { font-size: 1.6rem; } }
+
+/* pulsanti e riquadri */
+.tondino { width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--panel2); color: var(--txt); } .tondino.on { background: var(--c); color: var(--sky-su); }
+.iconbtn { border: 0; border-radius: 50%; background: var(--panel2); }
+.box, .fav { border-radius: 26px; padding: 16px; } .box h2, .cardsum h2, .sheethead h2, .subh { color: var(--txt); }
+.btn, .seg button { border: 0; border-radius: 16px; padding-top: 11px; padding-bottom: 11px; color: var(--txt); }
+.btn.primary, .seg button.on { background: var(--c); color: var(--sky-su); }
+.inp { border-color: transparent; border-radius: 14px; background: rgba(5, 20, 34, .3); }
+.man .box h2 { border-color: var(--line); } .man .testo, .punti li, .comando p, .passi li { color: var(--muted); } .passi i { color: var(--sky-su); }
+input[type=range]::-webkit-slider-runnable-track { background: rgba(255, 255, 255, .28); } input[type=range]::-moz-range-track { background: rgba(255, 255, 255, .28); }
+input[type=range]::-webkit-slider-thumb { box-shadow: none; }
+
+/* schede */
+#tabbar { background: var(--sky-barra); } .tab { color: #a9c6da; } .tab.active { font-weight: 600; } .tab.active svg { filter: none; }
+
+/* comandi sopra il panorama e la fotocamera */
+.statusline { text-shadow: none; }
+.followbtn, .zoombox, .elevbox { border: 0; background: rgba(48, 100, 135, .82); color: var(--txt); } .followbtn.on { background: var(--c); color: var(--sky-su); box-shadow: none; }
+.zbtn, .ebtn { color: var(--txt); }
+.elevpill, .camhud, .cammsg { background: rgba(12, 34, 56, .84); }
+#progressBar { box-shadow: none; } .shotbtn span { box-shadow: none; }
+
+/* scheda della vetta, finestre, pannelli a tutto schermo: fondo pieno */
+.card, .dlgbox, .avvia-app { background: var(--sky-finestra) !important; border-color: var(--line) !important; box-shadow: 0 18px 50px rgba(5, 20, 34, .5); } .card { border-radius: 26px 26px 0 0; } .dlgbox, .avvia-app { border-radius: 26px !important; }
+.avvia-app button { border: 0 !important; border-radius: 16px !important; } .avvia-app button[value=si] { background: var(--c) !important; color: var(--sky-su) !important; }
+.grip { background: rgba(255, 255, 255, .4); }
+.fullpanel { background: linear-gradient(180deg, var(--sky-alto) 66px, var(--sky-basso) 65%, var(--sky-fondo)); }
+.esci-ancora { background: var(--c); color: var(--sky-su); border: 0; }
+.fav.active { box-shadow: none; border-color: var(--c); }
+@media (orientation: landscape) and (max-height: 560px) { .testata { background: var(--sky-barra); } }

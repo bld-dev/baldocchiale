@@ -424,14 +424,14 @@
   }
   function drawPills(ctx, placed, alpha) {
     for (const p of placed) {
-      ctx.strokeStyle = 'rgba(135,206,250,.75)'; ctx.lineWidth = 1;
+      ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(p.it.x, p.y + p.h); ctx.lineTo(p.it.x, p.it.y - 4); ctx.stroke();
-      ctx.fillStyle = 'rgba(15,21,28,' + alpha + ')';
-      ctx.strokeStyle = p.it.peak === st.sel ? '#ffffff' : 'rgba(135,206,250,.55)';
+      ctx.fillStyle = 'rgba(12,34,56,' + alpha + ')';
+      ctx.strokeStyle = p.it.peak === st.sel ? '#ffffff' : 'rgba(255,255,255,.25)';
       roundRect(ctx, p.x, p.y, p.w, p.h, 7); ctx.fill(); ctx.stroke();
       ctx.fillStyle = '#ffffff'; ctx.font = '600 12px system-ui, sans-serif'; ctx.textBaseline = 'top';
       ctx.fillText(p.it.l1, p.x + 7, p.y + 3);
-      ctx.fillStyle = '#87cefa'; ctx.font = '11px system-ui, sans-serif';
+      ctx.fillStyle = '#c9e9ff'; ctx.font = '11px system-ui, sans-serif';
       ctx.fillText(p.it.l2, p.x + 7, p.y + 17);
       ctx.textBaseline = 'alphabetic';
     }
@@ -446,7 +446,7 @@
   const COS_A = Math.cos(ANG), SIN_A = Math.sin(ANG);
   /* colore del terreno: la luminosità cresce in proporzione ai km, dal blu scuro del terreno
      vicino al bianco della montagna più lontana che si vede nell'inquadratura */
-  const COL_NEAR = [0x1a, 0x3a, 0x5e], COL_FAR = [0xff, 0xff, 0xff];
+  const COL_NEAR = [14, 48, 72], COL_FAR = [58, 112, 148];
   function landCol(t) {
     return 'rgb(' + COL_NEAR.map((v, k) => Math.round(v + (COL_FAR[k] - v) * t)).join(',') + ')';
   }
@@ -495,7 +495,9 @@
 
   function drawPano() {
     const { ctx, W, H } = fitCanvas(pano);
-    ctx.fillStyle = '#0f151c'; ctx.fillRect(0, 0, W, H);
+    const cielo = ctx.createLinearGradient(0, 0, 0, H * .62);
+    cielo.addColorStop(0, '#15466c'); cielo.addColorStop(1, '#3f7fa8');
+    ctx.fillStyle = cielo; ctx.fillRect(0, 0, W, H);
     st.hits = []; st.dots = [];
     if (W < 10 || H < 10) return;
     const gm = panoGeom(W, H);
@@ -533,7 +535,7 @@
       const a0 = pts[0] * step, a1 = pts[pts.length - 2] * step;
       if (Math.abs(wrap180((a0 + a1) / 2 - c)) > half + Math.abs(a1 - a0) / 2 + 2) continue;
       const t = Math.min(1, Math.log(Math.max(rg.d, 500) / 500) / Math.log(D.MAXD / 500));
-      ctx.strokeStyle = 'rgba(8,24,46,' + (0.85 - 0.5 * t).toFixed(2) + ')';    /* blu scuro, più scuro del terreno vicino */
+      ctx.strokeStyle = 'rgba(6,24,40,' + (0.6 - 0.4 * t).toFixed(2) + ')';    /* blu scuro, più scuro del terreno vicino */
       ctx.beginPath();
       let pen = false, lastX = 0;
       for (let k = 0; k < pts.length; k += 2) {
@@ -545,7 +547,7 @@
       ctx.stroke();
     }
     /* 3. linea del cielo, interpolata */
-    ctx.strokeStyle = '#87cefa'; ctx.lineWidth = 1.6;
+    ctx.strokeStyle = '#c9e9ff'; ctx.lineWidth = 1.4;
     ctx.beginPath();
     for (let x = 0; x <= W; x += 2) {
       const f = wrap360(c + (x - W / 2) / ppd) / step, i0 = Math.floor(f), tt = f - i0;
@@ -577,7 +579,7 @@
     ctx.lineWidth = 1;
     for (const it of acc) {
       const yb = Math.min(yBase, it.y - 16);
-      ctx.strokeStyle = it.peak === st.sel ? '#ffffff' : 'rgba(135,206,250,.85)';
+      ctx.strokeStyle = it.peak === st.sel ? '#ffffff' : 'rgba(255,255,255,.6)';
       ctx.beginPath(); ctx.moveTo(it.x, yb + 2); ctx.lineTo(it.x, it.y - 5); ctx.stroke();
       ctx.save(); ctx.translate(it.x + 3, yb); ctx.rotate(ANG);
       ctx.font = '600 13px system-ui, sans-serif';
@@ -585,22 +587,21 @@
       ctx.font = '11px system-ui, sans-serif';
       const ele = G.num(Math.round(it.peak.ele)) + ' m';
       const w2 = ctx.measureText(ele).width;
-      ctx.lineWidth = 3; ctx.strokeStyle = '#0f151c'; ctx.lineJoin = 'round';
+      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(18,58,87,.8)'; ctx.lineJoin = 'round';
       ctx.font = '600 13px system-ui, sans-serif';
-      ctx.strokeText(it.l1, 0, 0); ctx.fillStyle = it.peak === st.sel ? '#87cefa' : '#ffffff'; ctx.fillText(it.l1, 0, 0);
+      ctx.strokeText(it.l1, 0, 0); ctx.fillStyle = it.peak === st.sel ? '#c9e9ff' : '#ffffff'; ctx.fillText(it.l1, 0, 0);
       ctx.font = '11px system-ui, sans-serif';
-      ctx.strokeText(ele, w1 + 5, 0); ctx.fillStyle = '#87cefa'; ctx.fillText(ele, w1 + 5, 0);
+      ctx.strokeText(ele, w1 + 5, 0); ctx.fillStyle = '#c9e9ff'; ctx.fillText(ele, w1 + 5, 0);
       ctx.restore();
       st.hits.push({ rot: true, x: it.x + 3, y: yb, w: w1 + w2 + 8, peak: it.peak });
     }
     /* 4b. le altre: riquadro vicino alla vetta, senza sovrapporsi */
     const others = cand.filter(it => !it.peak.sky || !acc.includes(it)).filter(it => !acc.includes(it));
     const pills = placePills(ctx, others, W, yBase + 6, [], 3);
-    drawPills(ctx, pills, 0.85);
     for (const p of pills) st.hits.push({ x: p.x, y: p.y, w: p.w, h: p.h, peak: p.it.peak });
     /* 4c. tutti i punti, toccabili */
     for (const it of inView) {
-      ctx.fillStyle = '#87cefa';
+      ctx.fillStyle = '#c9e9ff';
       ctx.beginPath(); ctx.arc(it.x, it.y, 3, 0, Math.PI * 2); ctx.fill();
       if (it.peak === st.sel) {
         ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2;
@@ -608,13 +609,14 @@
       }
       st.dots.push({ x: it.x, y: it.y, peak: it.peak });
     }
+    drawPills(ctx, pills, 0.92);          /* sopra i punti, così le scritte si leggono */
     drawScale(ctx, W, H, c, ppd);
   }
 
   function drawScale(ctx, W, H, c, ppd) {
     const yb = H - 34;
-    ctx.fillStyle = '#0f151c'; ctx.fillRect(0, yb, W, 34);
-    ctx.strokeStyle = '#2b333d'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, yb + 0.5); ctx.lineTo(W, yb + 0.5); ctx.stroke();
+    ctx.fillStyle = '#17486b'; ctx.fillRect(0, yb, W, 34);
+    ctx.strokeStyle = 'rgba(255,255,255,.3)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, yb + 0.5); ctx.lineTo(W, yb + 0.5); ctx.stroke();
     const half = W / 2 / ppd;
     const stepDeg = ppd > 30 ? 1 : 5;
     const start = Math.ceil((c - half) / stepDeg) * stepDeg;
@@ -638,7 +640,7 @@
     ctx.font = '600 13px system-ui, sans-serif';
     const w = ctx.measureText(txt).width + 14;
     ctx.fillStyle = '#ffffff'; roundRect(ctx, W / 2 - w / 2, yb + 9, w, 20, 6); ctx.fill();
-    ctx.fillStyle = '#0f151c'; ctx.textBaseline = 'middle'; ctx.fillText(txt, W / 2, yb + 19.5);
+    ctx.fillStyle = '#0c2238'; ctx.textBaseline = 'middle'; ctx.fillText(txt, W / 2, yb + 19.5);
     ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
   }
 
@@ -943,7 +945,7 @@
     const headTrue = wrap360(v.heading + corr);
     const hor = R.horizon;
     const span = set.fov * 0.9 + 10;
-    ctx.strokeStyle = 'rgba(135,206,250,.8)'; ctx.lineWidth = 1.5;
+    ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 1.5;
     ctx.beginPath();
     let pen = false;
     for (let az = headTrue - span; az <= headTrue + span; az += 0.5) {
@@ -964,7 +966,7 @@
     const placed = placePills(ctx, items, W, topLimit, [], 6);
     drawPills(ctx, placed, 0.82);
     for (const it of items) {
-      ctx.fillStyle = '#87cefa'; ctx.beginPath(); ctx.arc(it.x, it.y, 3.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#c9e9ff'; ctx.beginPath(); ctx.arc(it.x, it.y, 3.5, 0, Math.PI * 2); ctx.fill();
     }
     return { placed, items };
   }
@@ -984,30 +986,30 @@
 
   /* ---------- Scatto: immagine della fotocamera con bussola, profilo, nomi, logo e dati ---------- */
   function drawLogo(ctx, x, y, size) {
-    /* "il bald◯cchiale": testo bianco, la o è una lente azzurra con alone solo esterno */
+    /* "il" sottile, "bald" bianco, il resto azzurro; la o è una lente */
     ctx.save();
-    ctx.font = '700 ' + size + 'px system-ui, -apple-system, Roboto, sans-serif';
+    const car = ' ' + size + 'px system-ui, -apple-system, Roboto, sans-serif';
     ctx.textBaseline = 'alphabetic'; ctx.fillStyle = '#ffffff';
     ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = size * 0.25;
-    const t1 = 'il bald', t2 = 'cchiale';
-    ctx.fillText(t1, x, y);
-    const w1 = ctx.measureText(t1).width;
+    ctx.font = '400' + car; ctx.fillText('il', x, y);
+    const w0 = ctx.measureText('il ').width;
+    ctx.font = '800' + car; ctx.fillText('bald', x + w0, y);
+    const w1 = w0 + ctx.measureText('bald').width;
     const r = size * 0.411, cx = x + w1 + size * 0.04 + r, cy = y - size * 0.3;
-    ctx.shadowColor = '#87cefa'; ctx.shadowBlur = size * 0.9;
-    ctx.strokeStyle = '#87cefa'; ctx.lineWidth = size * 0.11;
-    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke(); ctx.stroke(); ctx.stroke();
+    ctx.strokeStyle = '#8fd0ff'; ctx.lineWidth = size * 0.13;
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
     ctx.shadowBlur = 0;
-    ctx.fillStyle = '#0f151c'; ctx.beginPath(); ctx.arc(cx, cy, r - ctx.lineWidth / 2, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#17486b'; ctx.beginPath(); ctx.arc(cx, cy, r - ctx.lineWidth / 2, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = '#ffffff'; ctx.lineWidth = size * 0.06; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.arc(cx, cy, r * 0.62, Math.PI * 1.05, Math.PI * 1.45); ctx.stroke();
-    ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = size * 0.25; ctx.fillStyle = '#ffffff';
-    ctx.fillText(t2, cx + r + size * 0.03, y);
+    ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = size * 0.25; ctx.fillStyle = '#8fd0ff';
+    ctx.fillText('cchiale', cx + r + size * 0.03, y);
     ctx.restore();
   }
   function drawCamCompass(ctx, W, H, headTrue, f) {
     /* striscia della bussola in basso, bianca, come sotto il panorama */
     const hgt = 40, yb = H - hgt;
-    ctx.fillStyle = 'rgba(15,21,28,.72)'; ctx.fillRect(0, yb, W, hgt);
+    ctx.fillStyle = 'rgba(18,58,87,.78)'; ctx.fillRect(0, yb, W, hgt);
     const ppd = f * Math.tan(DEG);
     const half = W / 2 / ppd, stepDeg = ppd > 30 ? 1 : 5;
     ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.lineWidth = 1;
@@ -1023,7 +1025,7 @@
     ctx.font = '700 14px system-ui, sans-serif';
     const w = ctx.measureText(txt).width + 16;
     ctx.fillStyle = '#ffffff'; roundRect(ctx, W / 2 - w / 2, yb + 10, w, 22, 6); ctx.fill();
-    ctx.fillStyle = '#0f151c'; ctx.textBaseline = 'middle'; ctx.fillText(txt, W / 2, yb + 21.5);
+    ctx.fillStyle = '#0c2238'; ctx.textBaseline = 'middle'; ctx.fillText(txt, W / 2, yb + 21.5);
     ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
   }
   async function takePhoto() {
