@@ -49,8 +49,14 @@ input[type=range]::-webkit-slider-thumb { box-shadow: none; }
 #progressBar { box-shadow: none; } .shotbtn span { box-shadow: none; }
 
 /* scheda della vetta, finestre, pannelli a tutto schermo: fondo pieno */
-.card, .dlgbox, .avvia-app { background: var(--sky-finestra) !important; border-color: var(--line) !important; box-shadow: 0 18px 50px rgba(5, 20, 34, .5); } .card { border-radius: 26px 26px 0 0; } .dlgbox, .avvia-app { border-radius: 26px !important; }
-.avvia-app button { border: 0 !important; border-radius: 16px !important; } .avvia-app button[value=si] { background: var(--c) !important; color: var(--sky-su) !important; }
+.card, .dlgbox { background: var(--sky-finestra) !important; border-color: var(--line) !important; box-shadow: 0 18px 50px rgba(5, 20, 34, .5); } .card { border-radius: 26px 26px 0 0; } .dlgbox { border-radius: 26px !important; }
+/* finestra "Vuoi chiudere ...?": uguale in tutte le baldo apps, i colori sono scritti qui e non cambiano col tema */
+.dialog.chiudi { background: rgba(0, 0, 0, .6); z-index: 1001; }      /* sopra allo splash */
+.dialog.chiudi .dlgbox { width: min(86vw, 340px); padding: 22px 20px 18px; color: #f2f5f7; background: #1c262f !important; border: 1px solid #87cefa !important; border-radius: 18px !important; box-shadow: 0 12px 40px rgba(0, 0, 0, .5); }
+.dialog.chiudi p { margin: 0 0 18px; font-size: 1.15rem; line-height: 1.35; text-align: center; } .dialog.chiudi p b { font-weight: 700; white-space: nowrap; }
+.dialog.chiudi .dlgbtns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.dialog.chiudi .btn { min-height: 48px; margin: 0; padding: 1px 6px; font-size: 1rem; font-weight: 600; color: #f2f5f7; background: #22303a; border: 1px solid #f2f5f7; border-radius: 12px; }
+.dialog.chiudi .btn.primary { background: #385364; border-color: #87cefa; }
 .grip { background: rgba(255, 255, 255, .4); }
 .fullpanel { background: linear-gradient(180deg, var(--sky-alto) 66px, var(--sky-basso) 65%, var(--sky-fondo)); }
 .esci-ancora { background: var(--c); color: var(--sky-su); border: 0; }

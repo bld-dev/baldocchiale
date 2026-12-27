@@ -106,9 +106,13 @@
     askClose();
   });
   let dlgYes = null;
-  function askConfirm(text, onYes) {
+  /* chiudi = true: finestra "Vuoi chiudere ...?", col nome in grassetto e i pulsanti Annulla e Chiudi */
+  function askConfirm(text, onYes, chiudi) {
     dlgYes = onYes;
-    $('#dlgText').textContent = text;
+    if (chiudi) $('#dlgText').innerHTML = text; else $('#dlgText').textContent = text;
+    $('#dlgNo').textContent = G.t(chiudi ? 'dlg.annulla' : 'dlg.no');
+    $('#dlgYes').textContent = G.t(chiudi ? 'dlg.chiudi' : 'dlg.yes');
+    $('#dialog').classList.toggle('chiudi', !!chiudi);
     $('#dialog').classList.add('on');
   }
   const APP_DIR = new URL('./', location.href).href;         /* cartella dell'app */
@@ -149,7 +153,7 @@
       }, 4000);
     }, 300);
   }
-  function askClose() { askConfirm(G.t('dlg.close'), closeApp); }
+  function askClose() { askConfirm(G.t('dlg.close'), closeApp, true); }
   $('#dlgNo').addEventListener('click', () => { $('#dialog').classList.remove('on'); dlgYes = null; });
   $('#dlgYes').addEventListener('click', () => { $('#dialog').classList.remove('on'); const f = dlgYes; dlgYes = null; if (f) f(); });
 
@@ -986,7 +990,7 @@
 
   /* ---------- Scatto: immagine della fotocamera con bussola, profilo, nomi, logo e dati ---------- */
   function drawLogo(ctx, x, y, size) {
-    /* "il" sottile, "bald" bianco, il resto azzurro; la o è una lente */
+    /* "il" sottile, il resto in grassetto, tutto bianco; la O è una lente nera col bordo azzurro */
     ctx.save();
     const car = ' ' + size + 'px system-ui, -apple-system, Roboto, sans-serif';
     ctx.textBaseline = 'alphabetic'; ctx.fillStyle = '#ffffff';
@@ -995,15 +999,15 @@
     const w0 = ctx.measureText('il ').width;
     ctx.font = '800' + car; ctx.fillText('bald', x + w0, y);
     const w1 = w0 + ctx.measureText('bald').width;
-    const r = size * 0.411, cx = x + w1 + size * 0.04 + r, cy = y - size * 0.3;
-    ctx.strokeStyle = '#8fd0ff'; ctx.lineWidth = size * 0.13;
+    const r = size * 0.493, cx = x + w1 + size * 0.053 + r, cy = y - size * 0.3;
+    ctx.strokeStyle = '#8fd0ff'; ctx.lineWidth = size * 0.156;
     ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
     ctx.shadowBlur = 0;
-    ctx.fillStyle = '#17486b'; ctx.beginPath(); ctx.arc(cx, cy, r - ctx.lineWidth / 2, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = size * 0.06; ctx.lineCap = 'round';
+    ctx.fillStyle = '#000000'; ctx.beginPath(); ctx.arc(cx, cy, r - ctx.lineWidth / 2, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = size * 0.072; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.arc(cx, cy, r * 0.62, Math.PI * 1.05, Math.PI * 1.45); ctx.stroke();
-    ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = size * 0.25; ctx.fillStyle = '#8fd0ff';
-    ctx.fillText('cchiale', cx + r + size * 0.03, y);
+    ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = size * 0.25; ctx.fillStyle = '#ffffff';
+    ctx.fillText('cchiale', cx + r + size * 0.043, y);
     ctx.restore();
   }
   function drawCamCompass(ctx, W, H, headTrue, f) {
