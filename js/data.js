@@ -780,7 +780,7 @@ window.BALDOCCHIALE = window.BALDOCCHIALE || {};
     return placeSize(place.id);
   }
 
-  /* File .bld: "BLDG" + versione (1 byte) + lunghezza intestazione (4 byte)
+  /* File .mntbld: "BLDG" + versione (1 byte) + lunghezza intestazione (4 byte)
      + intestazione JSON + vette (JSON) + tile PNG una dopo l'altra */
   async function exportPlace(place) {
     const all = await allMeta();

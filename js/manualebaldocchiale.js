@@ -17,7 +17,7 @@
    Nei testi si puo' usare <b>...</b> per i nomi dei pulsanti. */
 window.MANUALE = {
     tool: 'il baldOcchiale',
-    versione: '1.01.030',
+    versione: '1.01.031',
 
     presentazione: {
         titolo: [`Che montagna è quella?`, `Which mountain is that?`],
@@ -57,7 +57,7 @@ window.MANUALE = {
                 { nome: [`La striscia in basso`, `The strip at the bottom`], testo: [`È la bussola, in gradi. Nel riquadro bianco c'è la direzione al centro dello schermo.`, `This is the compass, in degrees. The white box shows the direction at the center of the screen.`] },
                 { icona: `<circle cx="12" cy="12" r="9"/><path class="pieno-i" d="M12 5l2.6 7H9.4z"/><path d="M12 19l-2.6-7h5.2z"/>`, nome: [`Bussola e Manuale`, `Compass and Manual`], testo: [`In <b>Bussola</b> il panorama segue il dispositivo. Toccando il pulsante passi a <b>Manuale</b> e lo giri col dito. Si cambia solo da qui. Se il dispositivo non ha la bussola si parte in Manuale.`, `In <b>Compass</b> the panorama follows the device. Tap the button to switch to <b>Manual</b> and turn it with your finger. This is the only way to change it. If the device has no compass it starts in Manual.`] },
                 { nome: [`Un dito`, `One finger`], testo: [`In verticale alza o abbassa la vista, sempre. In orizzontale gira il panorama, solo in Manuale.`, `Up and down moves the view, always. Left and right turns the panorama, only in Manual.`] },
-                { nome: [`Zoom`, `Zoom`], testo: [`Con due dita o con + e −, fino a 12 volte. Tornando a 1× la vista si ricentra.`, `With two fingers or with + and −, up to 12 times. Going back to 1× re-centers the view.`] },
+                { nome: [`Zoom`, `Zoom`], testo: [`Con due dita o con + e −, da 0,5 a 12 volte. Sotto 1× vedi un panorama più largo e i pulsanti vanno a passi di 0,1. Tornando a 1× la vista si ricentra.`, `With two fingers or with + and −, from 0.5 to 12 times. Below 1× you see a wider panorama and the buttons go in steps of 0.1. Going back to 1× re-centers the view.`] },
                 { icona: `<path d="M6 11l6-6 6 6M6 14l6 6 6-6"/>`, nome: [`Elevazione`, `Elevation`], testo: [`Mostra come sarebbe la vista da più in alto: 50, 100, 200, 500, 1000 o 2000 metri sopra il terreno. Alzandoti compaiono le montagne che ora sono coperte. In basso leggi anche l'altitudine raggiunta.`, `Shows what the view would be like from higher up: 50, 100, 200, 500, 1000 or 2000 metres above the ground. As you rise, mountains that are now hidden appear. The altitude reached is shown at the bottom.`] },
                 { nome: [`La riga in alto`, `The line at the top`], testo: [`Dice quante vette sono visibili, i lavori in corso, la precisione del GPS e la tua altitudine.`, `Shows how many peaks are visible, work in progress, GPS accuracy and your altitude.`] }
             ]
@@ -98,8 +98,8 @@ window.MANUALE = {
                 ] },
                 { nome: [`Sul posto`, `On site`], testo: [`Apri <b>il baldOcchiale</b> come sempre: vicino al luogo salvato usa da solo i dati già scaricati. C'è un margine di circa 10 km.`, `Open <b>il baldOcchiale</b> as usual: near the saved place it uses the downloaded data by itself. There is a margin of about 10 km.`] },
                 { nome: [`Anteprima`, `Preview`], testo: [`Mostra il panorama da quel luogo anche se sei altrove. Per tornare tocca <b>Torna al GPS</b>, in alto nel Panorama.`, `Shows the panorama from that place even if you are elsewhere. To return tap <b>Back to GPS</b>, at the top of the Panorama.`] },
-                { nome: [`Esporta .bld`, `Export .bld`], testo: [`Salva il luogo in un file, per tenerlo da parte o darlo a qualcuno.`, `Saves the place to a file, to keep it or give it to someone.`] },
-                { nome: [`Importa file .bld`, `Import .bld file`], testo: [`Aggiunge un luogo da un file ricevuto, senza scaricare niente.`, `Adds a place from a file you received, without downloading anything.`] },
+                { nome: [`Esporta .mntbld`, `Export .mntbld`], testo: [`Salva il luogo in un file, per tenerlo da parte o darlo a qualcuno.`, `Saves the place to a file, to keep it or give it to someone.`] },
+                { nome: [`Importa file .mntbld`, `Import .mntbld file`], testo: [`Aggiunge un luogo da un file ricevuto, senza scaricare niente.`, `Adds a place from a file you received, without downloading anything.`] },
                 { nome: [`Elimina`, `Delete`], testo: [`Toglie il luogo, dopo una conferma.`, `Removes the place, after confirmation.`] }
             ]
         },

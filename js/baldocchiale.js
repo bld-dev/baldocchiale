@@ -13,7 +13,8 @@
   /* ---------- Impostazioni (salvate sul telefono) ---------- */
   const DEF = { lang: 'it', cacheMB: 100, offset: 0, fov: 65, qty: 1 };
   const ELEV = [0, 50, 100, 200, 500, 1000, 2000];   /* passi dell'elevazione (m sopra il terreno) */
-  const ZMAX = 12;
+  const ZMAX = 12;                             /* zoom massimo del panorama */
+  const ZMIN = 0.5;                            /* zoom minimo: sotto 1 i pulsanti vanno a passi di 0,1 */
   const KEY = 'baldocchiale.settings';
   let set = Object.assign({}, DEF);
   try { Object.assign(set, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { }
@@ -721,10 +722,15 @@
   }
   pano.addEventListener('pointerup', endPtr);
   pano.addEventListener('pointercancel', endPtr);
+  /* zoom minimo per questo schermo: su quelli molto larghi si ferma prima, per non far vedere due volte la stessa montagna */
+  function zoomMin() {
+    const W = pano.clientWidth;
+    return Math.max(ZMIN, Math.min(1, Math.ceil(W / (360 * basePpd(W)) * 10) / 10));
+  }
   /* zoom mantenendo fermo il punto sotto le dita (in Bussola resta fermo il centro) */
   function setZoomAt(z, az, ang, mx, my) {
     const W = pano.clientWidth, H = pano.clientHeight;
-    st.zoom = clamp(z, 1, ZMAX);
+    st.zoom = clamp(z, zoomMin(), ZMAX);
     const gm = panoGeom(W, H);
     if (!st.follow) st.center = wrap360(az - (mx - W / 2) / gm.ppd);
     st.vPan += my - gm.yOf(ang);
@@ -734,7 +740,11 @@
   function zoomStep(f) {
     const W = pano.clientWidth, H = pano.clientHeight;
     const gm = panoGeom(W, H);
-    if (f < 1 && st.zoom * f <= 1.01) { st.zoom = 1; st.vPan = 0; renderZoom(); requestDraw(); return; }
+    /* da 1 in giù: passi di 0,1 e vista ricentrata */
+    let low = 0;
+    if (f < 1) { if (st.zoom <= 1.01) low = st.zoom - 0.1; else if (st.zoom * f <= 1.01) low = 1; }
+    else if (st.zoom < 0.95) low = st.zoom + 0.1;
+    if (low) { st.zoom = clamp(Math.round(low * 10) / 10, zoomMin(), 1); st.vPan = 0; renderZoom(); requestDraw(); return; }
     /* i pulsanti ingrandiscono sul crinale davanti a te (linea del cielo al centro) */
     let ang = gm.angOf((gm.topT + gm.bottom) / 2);
     const R = st.res;
@@ -1214,7 +1224,7 @@
   setTimeout(() => { if (!S.ok && !S.needPerm) { setFollow(false); st.noCompass = true; renderStatus(); } }, 4000);
 
   /* =================================================================
-     PREFERITI: luoghi scaricati in anticipo, anteprima, file .bld
+     PREFERITI: luoghi scaricati in anticipo, anteprima, file .mntbld
      ================================================================= */
   let favBusy = false;
   function favMsg(t, err) { const m = $('#favMsg'); m.textContent = t || ''; m.classList.toggle('err', !!err); }
@@ -1266,7 +1276,7 @@
       const blob = await D.exportPlace(pl);
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = safeName(pl.name) + '.bld';
+      a.download = safeName(pl.name) + '.mntbld';
       document.body.appendChild(a); a.click();
       setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
     } catch (e) { favMsg(G.t('fav.dl.err'), true); }
