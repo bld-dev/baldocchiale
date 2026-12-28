@@ -648,6 +648,27 @@ window.BALDOCCHIALE = window.BALDOCCHIALE || {};
     return done.filter(c => c.n >= 4).map(c => ({ pts: Float32Array.from(c.pts), d: c.dsum / c.n }));
   }
 
+  /* dati di una vetta visti dal punto di osservazione */
+  function peakInfo(q, obs, az, elev, sky) {
+    const p = q.p;
+    return {
+      id: p.id, lat: p.lat, lon: p.lon, tags: p.tags, name: p.tags.name,
+      d: q.d, az, ele: q.ele, eleOsm: q.eleOsm, eleDem: q.eleDem,
+      elev, diff: q.ele - obs.h, prom: parseEle(p.tags.prominence), sky
+    };
+  }
+  /* Una sola vetta, anche se coperta (hidden) o esclusa da "Quantità di vette": serve alla ricerca */
+  async function onePeak(dem, obs, hor, p) {
+    const d = distance(obs.lat, obs.lon, p.lat, p.lon);
+    if (d > MAXD || d < 50) return null;
+    const eleOsm = parseEle(p.tags.ele), eleDem = dem.at(p.lat, p.lon, zFor(d));
+    const q = { p, d, eleOsm, eleDem, ele: eleOsm !== null ? eleOsm : eleDem };
+    const vis = await computeVisible(dem, obs, hor, [q]);
+    if (vis && vis.length) return vis[0];
+    const elev = Math.atan((eleDem + 10 - obs.h - drop(d)) / d) / DEG;
+    return Object.assign(peakInfo(q, obs, bearing(obs.lat, obs.lon, p.lat, p.lon), elev, false), { hidden: true });
+  }
+
   /* Vette visibili: prima uno scarto veloce con il massimo già calcolato lungo
      l'azimut, poi per le vette in dubbio il controllo fine della linea di vista */
   async function computeVisible(dem, obs, hor, list, isCancelled) {
@@ -699,12 +720,7 @@ window.BALDOCCHIALE = window.BALDOCCHIALE || {};
         /* "sul profilo o vicino": entro 0,3° dalla linea del cielo */
         const fi = az / AZ_STEP, f0 = Math.floor(fi), t = fi - f0;
         const sky = hor.far[f0 % AZ_N] * (1 - t) + hor.far[(f0 + 1) % AZ_N] * t;
-        out.push({
-          id: p.id, lat: p.lat, lon: p.lon, tags: p.tags, name: p.tags.name,
-          d, az, ele: q.ele, eleOsm: q.eleOsm, eleDem: q.eleDem,
-          elev, diff: q.ele - obs.h, prom: parseEle(p.tags.prominence),
-          sky: elev >= sky - 0.3
-        });
+        out.push(peakInfo(q, obs, az, elev, elev >= sky - 0.3));
       }
       if (performance.now() - t0 > 40) {
         await new Promise(r => setTimeout(r, 0));
@@ -825,7 +841,7 @@ window.BALDOCCHIALE = window.BALDOCCHIALE || {};
   G.data = {
     DEG, AZ_STEP, AZ_N, EYE, MAXD, FETCH_R,
     distance, bearing, merc, estimateMB, zFor,
-    DEM, loadTerrain, loadPeaks, mainPeaks, computeHorizon, computeVisible,
+    DEM, loadTerrain, loadPeaks, mainPeaks, computeHorizon, computeVisible, onePeak,
     cacheUsage, enforceLimit, clearCache, parseEle,
     downloadPlace, unpinPlace, placeSize, exportPlace, importBld
   };

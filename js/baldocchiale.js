@@ -1,7 +1,8 @@
 /* =====================================================================
    il baldOcchiale — baldocchiale.js
    Navigazione, impostazioni, calcolo dei dati, Panorama a tutto schermo
-   (fasce e creste, etichette, elevazione, zoom), Fotocamera, scheda
+   (fasce e creste, etichette, elevazione, zoom, ricerca vetta), Fotocamera
+   (nomi sovrapposti, scatto, allineamento su una vetta), scheda
    dettagli, Setup, Preferiti, installazione.
    ===================================================================== */
 'use strict';
@@ -27,6 +28,9 @@
   function savePlaces() { try { localStorage.setItem(PKEY, JSON.stringify(places)); } catch (e) { } }
 
   /* ---------- Stato ---------- */
+  /* ricerca vetta: open = campo aperto; raw = vetta scelta; peak = i suoi dati visti da qui; res = risultato su cui sono calcolati */
+  const find = { open: false, raw: null, peak: null, res: null };
+  let al = null;                             /* allineamento in corso (Fotocamera) */
   const st = {
     page: 'panorama',
     dem: new D.DEM(),
@@ -76,6 +80,16 @@
     const p = curPos();
     return (p ? declination(p) : 0) + set.offset;
   }
+  const signed = v => (v >= 0 ? '+' : '') + G.num(v, 1);
+  /* correzione manuale (gradi, al decimo): dal cursore del Setup o dall'allineamento nella Fotocamera */
+  function setOffset(v) {
+    v = Math.round(v * 10) / 10 || 0;
+    const d = v - set.offset;
+    set.offset = v; save();
+    /* il panorama in Bussola non segue le variazioni sotto i 2°: la correzione si applica subito */
+    if (st.follow && hAvg !== null) { hAvg = wrap360(hAvg + d); st.center = wrap360(st.center + d); }
+    renderStatus(); requestDraw();
+  }
 
   /* =================================================================
      NAVIGAZIONE: schede come pagine, "indietro" torna alla precedente,
@@ -85,6 +99,8 @@
      ================================================================= */
   function showPage(name) {
     const prev = st.page;
+    endAlign();
+    if (name !== 'panorama') closeFind();
     st.page = name;
     document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === 'page-' + name));
     document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.page === name));
@@ -109,6 +125,8 @@
       if (favBusy) { history.pushState({ bc: st.page }, ''); return; }   /* durante il download resta aperto */
       closeAdd(); return;
     }
+    if (al) { endAlign(); history.pushState({ bc: st.page }, ''); return; }
+    if (find.open) { closeFind(); history.pushState({ bc: st.page }, ''); return; }
     if ($('#card').classList.contains('on')) { closeCard(); history.pushState({ bc: st.page }, ''); return; }
     if (e.state && e.state.bc) { showPage(e.state.bc); return; }
     history.pushState({ bc: st.page }, '');
@@ -204,6 +222,7 @@
     const parts = [];
     if (S.pos && !st.preview && S.pos.acc) parts.push(G.t('st.acc', { m: G.num(Math.round(S.pos.acc)) }));
     if (st.base) parts.push(G.t('st.alt', { m: G.num(Math.round(st.base.ground - D.EYE)) }));
+    if (set.offset) parts.push(G.t('st.corr', { v: signed(set.offset) }));
     if (parts.length) line.appendChild(document.createTextNode((line.childNodes.length ? ' · ' : '') + parts.join(' · ')));
     el.appendChild(line);
     if (st.gpsErr && st.gpsErr !== 'none' && !st.preview) {
@@ -222,6 +241,9 @@
       const a = document.createElement('span'); a.className = 'prev'; a.textContent = G.t('prev.back');
       a.addEventListener('click', stopPreview);
       d.appendChild(a); el.appendChild(d);
+    }
+    if (find.peak && find.peak.hidden) {
+      const n = document.createElement('div'); n.textContent = G.t('find.hidden', { n: find.peak.name }); el.appendChild(n);
     }
     if (st.noCompass) {
       const n = document.createElement('div'); n.textContent = G.t('sensor.none'); el.appendChild(n);
@@ -361,8 +383,10 @@
   }
   function afterResult() {
     showStatus();
-    if (st.sel && st.res && !st.res.visible.some(p => p.id === st.sel.id)) closeCard();
+    if (st.sel && st.res && !(find.raw && find.raw.id === st.sel.id) && !st.res.visible.some(p => p.id === st.sel.id)) closeCard();
     renderElev(); requestDraw();
+    updateFind();
+    if (find.open) renderFindList();
   }
 
   S.onPos = pos => {
@@ -517,6 +541,7 @@
     const ppd = gm.ppd, half = W / 2 / ppd, c = st.center;
     const bottom = gm.bottom, yOf = gm.yOf;
     const R = st.res;
+    showArrows(half);
     if (!R) { drawScale(ctx, W, H, c, ppd); return; }
     const hor = R.horizon, nAz = hor.nAz, step = hor.step;
 
@@ -571,17 +596,23 @@
 
     /* 4. vette nell'inquadratura */
     const inView = [];
-    for (const p of R.visible) {
+    /* vetta cercata: sempre disegnata e col nome in alto, anche se coperta o esclusa da "Quantità di vette" */
+    const fid = find.peak ? find.peak.id : null;
+    const list = fid !== null && !R.visible.some(p => p.id === fid) ? R.visible.concat(find.peak) : R.visible;
+    let found = null;
+    for (const p of list) {
       const dl = wrap180(p.az - c);
       if (Math.abs(dl) > half + 1) continue;
       const x = W / 2 + dl * ppd, y = yOf(p.elev);
       if (y < 30 || y > bottom - 2) continue;
-      inView.push({ x, y, peak: p, l1: p.name, l2: label2(p), prio: p === st.sel ? 1e12 : prio(p) });
+      const it = { x, y, peak: p, l1: p.name, l2: label2(p), prio: p.id === fid ? 2e12 : p === st.sel ? 1e12 : prio(p) };
+      if (p.id === fid) found = it;
+      inView.push(it);
     }
     inView.sort((a, b) => b.prio - a.prio);
     const cand = inView;
     /* 4a. etichette in alto, in diagonale: vette sul profilo o vicine */
-    const sky = cand.filter(it => it.peak.sky);
+    const sky = cand.filter(it => it.peak.sky || it === found);
     let yBase = sky.length ? Math.min(...sky.map(it => it.y)) - 14 : H * 0.4;
     yBase = clamp(yBase, 150, H * 0.6);
     const acc = [];
@@ -610,7 +641,7 @@
     }
     /* 4b. le altre: riquadro vicino alla vetta, senza sovrapporsi */
     const others = cand.filter(it => !it.peak.sky || !acc.includes(it)).filter(it => !acc.includes(it));
-    const pills = placePills(ctx, others, W, yBase + 6, [], 3);
+    const pills = placePills(ctx, others, W, yBase + 6, found ? [{ x: found.x - 13, y: found.y - 13, w: 26, h: 26 }] : [], 3);
     for (const p of pills) st.hits.push({ x: p.x, y: p.y, w: p.w, h: p.h, peak: p.it.peak });
     /* 4c. tutti i punti, toccabili */
     for (const it of inView) {
@@ -623,6 +654,12 @@
       st.dots.push({ x: it.x, y: it.y, peak: it.peak });
     }
     drawPills(ctx, pills, 0.92);          /* sopra i punti, così le scritte si leggono */
+    if (found) {                          /* cerchio bianco, tratteggiato se la vetta è coperta */
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.5;
+      if (found.peak.hidden) ctx.setLineDash([5, 4]);
+      ctx.beginPath(); ctx.arc(found.x, found.y, 11, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]); ctx.lineWidth = 1;
+    }
     drawScale(ctx, W, H, c, ppd);
   }
 
@@ -774,6 +811,142 @@
   $('#btnFollow').addEventListener('click', () => { setFollow(!st.follow); requestDraw(); });
 
   /* =================================================================
+     RICERCA VETTA (solo Panorama): tra tutte le vette entro 250 km, col nome
+     mostrato o con gli altri nomi di OpenStreetMap. Una freccia ai lati dice
+     da che parte girarsi; sparisce quando la vetta è nell'inquadratura.
+     La ricerca resta attiva finché non si tocca di nuovo la lente.
+     ================================================================= */
+  const FIND_MAX = 50;                         /* risultati elencati */
+  const ALT_NAME = /^(name:|alt_name|old_name|loc_name|official_name|short_name)/;
+  let findGen = 0;
+  /* senza maiuscole, accenti, apostrofi e trattini */
+  const plainName = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/ß/g, 'ss').replace(/ø/g, 'o').replace(/ł/g, 'l').replace(/đ/g, 'd').replace(/æ/g, 'ae').replace(/œ/g, 'oe')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const nameCache = new WeakMap();
+  /* nomi di una vetta: prima quello mostrato, poi gli altri, senza doppioni */
+  function namesOf(p) {
+    let l = nameCache.get(p);
+    if (!l) {
+      l = [];
+      const tg = p.tags || {}, add = v => { const k = plainName(v); if (k && !l.some(x => x.k === k)) l.push({ k, v: v.trim() }); };
+      if (tg.name) add(tg.name);
+      for (const t in tg) if (ALT_NAME.test(t)) String(tg[t]).split(';').forEach(add);
+      nameCache.set(p, l);
+    }
+    return l;
+  }
+  /* 0 = nome uguale, 1 = inizia così, 2 = inizia così una parola, 3 = contenuto, 4 = parole sparse, -1 = no */
+  function matchRank(k, q) {
+    if (k === q) return 0;
+    const i = k.indexOf(q);
+    if (i === 0) return 1;
+    if (i > 0) return (' ' + k).includes(' ' + q) ? 2 : 3;
+    return q.includes(' ') && q.split(' ').every(w => k.includes(w)) ? 4 : -1;
+  }
+  function searchPeaks(q) {
+    const out = [];
+    for (const p of st.peaksRaw || []) {
+      if (!p.tags || !p.tags.name) continue;
+      let r = -1, alt = null;
+      namesOf(p).forEach((n, i) => {
+        const m = matchRank(n.k, q);
+        if (m >= 0 && (r < 0 || m < r)) { r = m; alt = i ? n.v : null; }
+      });
+      if (r < 0) continue;
+      const d = D.distance(st.base.lat, st.base.lon, p.lat, p.lon);
+      if (d > D.MAXD || d < 50) continue;
+      out.push({ p, r, alt, d });
+    }
+    return out.sort((a, b) => a.r - b.r || a.d - b.d);
+  }
+  function renderFindList() {
+    const box = $('#findList'), msg = $('#findMsg'), q = plainName($('#inFind').value);
+    box.textContent = '';
+    if (!st.base || !(st.peaksRaw || []).length) { msg.textContent = G.t('find.nodata'); return []; }
+    if (q.length < 2) { msg.textContent = G.t('find.min'); return []; }
+    const res = searchPeaks(q), notes = [];
+    if (!res.length) notes.push(G.t('find.none'));
+    if (res.length > FIND_MAX) notes.push(G.t('find.more', { n: FIND_MAX, t: G.num(res.length) }));
+    if (pk.active) notes.push(G.t('find.loading'));
+    msg.textContent = notes.join(' ');
+    for (const f of res.slice(0, FIND_MAX)) {
+      const b = document.createElement('button'); b.className = 'pk';
+      const l = document.createElement('div'), n = document.createElement('div'), s = document.createElement('div'), a = document.createElement('div');
+      n.className = 'n'; n.textContent = f.p.tags.name + (f.alt ? ' (' + f.alt + ')' : '');
+      const ele = parseFloat(String(f.p.tags.ele || '').replace(',', '.'));
+      s.className = 's'; s.textContent = (isFinite(ele) ? G.num(Math.round(ele)) + ' m · ' : '') + G.num(f.d / 1000, 1) + ' km';
+      const az = D.bearing(st.base.lat, st.base.lon, f.p.lat, f.p.lon);
+      a.className = 'az'; a.textContent = G.dir16(az) + ' ' + G.num(az, 0) + '°';
+      l.appendChild(n); l.appendChild(s); b.appendChild(l); b.appendChild(a);
+      b.addEventListener('click', () => chooseFind(f.p));
+      box.appendChild(b);
+    }
+    return res;
+  }
+  function renderFindBtn() { $('#btnFind').classList.toggle('on', find.open || !!find.raw); }
+  /* l'elenco non finisce sotto la tastiera */
+  function fitFind() {
+    const v = window.visualViewport, b = $('#findBox');
+    if (!find.open || !v) return;
+    const room = v.offsetTop + v.height - b.getBoundingClientRect().top - 8;
+    b.style.maxHeight = Math.max(120, Math.min(room, b.parentNode.clientHeight - 50)) + 'px';
+  }
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', fitFind);
+  function openFind() {
+    closeCard();
+    find.open = true; $('#inFind').value = ''; $('#inFind').placeholder = G.t('find.ph');
+    $('#findBox').classList.add('on'); renderFindBtn(); renderFindList(); fitFind();
+    $('#inFind').focus();
+  }
+  function closeFind() {
+    if (!find.open) return;
+    find.open = false; $('#inFind').blur(); $('#findBox').classList.remove('on'); $('#findList').textContent = '';
+    renderFindBtn();
+  }
+  function endFind() {
+    findGen++; find.raw = find.peak = find.res = null;
+    renderFindBtn(); renderStatus(); requestDraw();
+  }
+  function chooseFind(p) {
+    closeFind();
+    find.raw = p; find.peak = find.res = null;
+    renderFindBtn(); updateFind(true);
+  }
+  /* dati della vetta cercata dal punto e dall'elevazione attuali; scelta = appena scelta dall'elenco */
+  async function updateFind(scelta) {
+    if (!find.raw || st.page === 'camera') return;
+    const R = st.res, gen = ++findGen;
+    if (!R) { find.peak = null; requestDraw(); return; }
+    const p = R.visible.find(x => x.id === find.raw.id) || await D.onePeak(st.dem, R.obs, R.horizon, find.raw);
+    if (gen !== findGen || !find.raw) return;
+    if (!p) { endFind(); return; }                         /* spostandosi è uscita dai 250 km */
+    find.peak = p;
+    if (scelta) find.res = null;
+    if (scelta && !st.follow) st.center = p.az;
+    if (find.res !== R) {
+      /* scelta nuova, altra elevazione o altro luogo: la vista si alza o si abbassa solo se la vetta resterebbe fuori */
+      find.res = R;
+      const gm = panoGeom(pano.clientWidth, pano.clientHeight), y = gm.yOf(p.elev);
+      if (y < 170 || y > gm.bottom - 60) st.vPan += gm.bottom * 0.58 - y;
+    }
+    renderStatus(); requestDraw();
+  }
+  /* half = metà dei gradi inquadrati */
+  function showArrows(half) {
+    const dl = find.peak ? wrap180(find.peak.az - st.center) : 0, out = !!find.peak && Math.abs(dl) > half;
+    $('#frecSx').classList.toggle('on', out && dl < 0);
+    $('#frecDx').classList.toggle('on', out && dl > 0);
+  }
+  $('#btnFind').addEventListener('click', () => { if (find.open) closeFind(); else if (find.raw) endFind(); else openFind(); });
+  $('#inFind').addEventListener('input', renderFindList);
+  $('#inFind').addEventListener('keydown', e => {
+    if (e.key !== 'Enter') return;
+    const res = renderFindList();
+    if (res.length === 1) chooseFind(res[0].p); else $('#inFind').blur();
+  });
+
+  /* =================================================================
      SCHEDA DETTAGLI: riassunto in basso, si allarga trascinandola in su
      ================================================================= */
   function buildDetail(body, p) {
@@ -787,7 +960,7 @@
     };
     const tg = p.tags || {};
     const alt = [];
-    for (const k in tg) if (/^(name:|alt_name|old_name|loc_name|official_name|short_name)/.test(k) && tg[k] !== p.name) alt.push(tg[k] + (k.startsWith('name:') ? ' (' + k.slice(5) + ')' : ''));
+    for (const k in tg) if (ALT_NAME.test(k) && tg[k] !== p.name) alt.push(tg[k] + (k.startsWith('name:') ? ' (' + k.slice(5) + ')' : ''));
     add(G.t('det.type'), tg.natural === 'volcano' ? G.t('type.volcano') : G.t('type.peak'));
     if (alt.length) add(G.t('det.altnames'), alt.join(', '));
     add(G.t('det.ele'), p.eleOsm !== null ? G.num(p.eleOsm, 0) + ' m' : G.t('det.nd'));
@@ -941,11 +1114,12 @@
     return (L / 2) / Math.tan(fov / 2);
   }
   /* proiezione dalla direzione (azimut vero, angolo) al punto sullo schermo della fotocamera */
-  function camProjector(W, H) {
-    const corr = correction();
+  function camProjector(W, H, o, corr) {       /* o, corr: orientamento e correzione da usare al posto di quelli attuali */
+    if (corr === undefined) corr = correction();
+    o = o || S;
     const f = focal(W, H);
-    const th = S.screenAngle() * DEG, cT = Math.cos(th), sT = Math.sin(th);
-    const X = S.X, Y = S.Y, Zv = S.Z;
+    const th = (o.angle === undefined ? S.screenAngle() : o.angle) * DEG, cT = Math.cos(th), sT = Math.sin(th);
+    const X = o.X, Y = o.Y, Zv = o.Z;
     const proj = (azTrue, el) => {
       const a = (azTrue - corr) * DEG, e = el * DEG, ce = Math.cos(e);
       const t0 = Math.sin(a) * ce, t1 = Math.cos(a) * ce, t2 = Math.sin(e);
@@ -956,17 +1130,16 @@
       const sx = dx * cT - dy * sT, su = dx * sT + dy * cT;
       return [W / 2 + f * sx / -dz, H / 2 - f * su / -dz];
     };
-    return { proj, f, corr };
+    /* proiezione inversa: dal punto sullo schermo all'azimut magnetico, telefono inclinato compreso */
+    const azAt = (x, y) => {
+      const sx = (x - W / 2) / f, su = (H / 2 - y) / f;
+      const dx = sx * cT + su * sT, dy = su * cT - sx * sT;
+      return wrap360(Math.atan2(dx * X[0] + dy * Y[0] - Zv[0], dx * X[1] + dy * Y[1] - Zv[1]) / DEG);
+    };
+    return { proj, azAt, f, corr };
   }
-  /* profilo delle montagne, punti e nomi sopra la fotocamera (schermo e foto) */
-  function drawCamLayer(ctx, W, H, topLimit) {
-    const R = st.res;
-    if (!R || R.elev !== 0 || !S.ok) return { placed: [], items: [] };
-    const v = S.view();
-    const { proj, corr } = camProjector(W, H);
-    const headTrue = wrap360(v.heading + corr);
-    const hor = R.horizon;
-    const span = set.fov * 0.9 + 10;
+  /* linea del cielo sopra la fotocamera */
+  function drawProfile(ctx, hor, proj, headTrue, span) {
     ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 1.5;
     ctx.beginPath();
     let pen = false;
@@ -977,6 +1150,17 @@
       if (pen) ctx.lineTo(q[0], q[1]); else { ctx.moveTo(q[0], q[1]); pen = true; }
     }
     ctx.stroke();
+  }
+  /* profilo delle montagne, punti e nomi sopra la fotocamera (schermo e foto) */
+  function drawCamLayer(ctx, W, H, topLimit) {
+    const R = st.res;
+    if (!R || R.elev !== 0 || !S.ok) return { placed: [], items: [] };
+    const v = S.view();
+    const { proj, corr } = camProjector(W, H);
+    const headTrue = wrap360(v.heading + corr);
+    const hor = R.horizon;
+    const span = set.fov * 0.9 + 10;
+    drawProfile(ctx, hor, proj, headTrue, span);
     const items = [];
     for (const p of R.visible) {
       if (Math.abs(wrap180(p.az - headTrue)) > span) continue;
@@ -998,9 +1182,11 @@
     st.camRects = []; st.camDots = [];
     const hud = $('#camHud');
     if (!S.ok) { hud.textContent = '—'; return; }
-    const v = S.view();
-    const headTrue = wrap360(v.heading + correction());
-    hud.textContent = G.dir16(headTrue) + ' ' + G.num(headTrue, 0) + '° · ' + (v.pitch >= 0 ? '+' : '') + G.num(v.pitch, 1) + '°';
+    const v = al ? al.view : S.view(), off = al ? al.val : set.offset;
+    const headTrue = wrap360(v.heading + (al ? al.decl + al.val : correction()));
+    hud.textContent = G.dir16(headTrue) + ' ' + G.num(headTrue, 0) + '° · ' + (v.pitch >= 0 ? '+' : '') + G.num(v.pitch, 1) + '°' +
+      (off ? ' · ' + G.t('st.corr', { v: signed(off) }) : '');
+    if (al) { drawAlign(ctx, W, H, headTrue); return; }
     const { placed, items } = drawCamLayer(ctx, W, H, 48);
     st.camRects = placed.map(p => ({ x: p.x, y: p.y, w: p.w, h: p.h, peak: p.it.peak }));
     st.camDots = items.map(it => ({ x: it.x, y: it.y, peak: it.peak }));
@@ -1099,7 +1285,106 @@
   }
   $('#btnShot').addEventListener('click', e => { e.stopPropagation(); takePhoto(); });
 
+  /* ---------- Allineamento su una vetta ----------
+     Pressione lunga su un nome: immagine e orientamento si fermano, il nome si trascina sulla cima reale
+     e dalla sua posizione si ricava la correzione manuale. Si può trascinare da qualsiasi punto dello
+     schermo, così il dito non copre la cima. Si corregge solo la direzione. */
+  const PRESS_MS = 500, OFF_MAX = 20;
+  let press = null, pressed = false;           /* pressed: il "click" che segue la pressione lunga va ignorato */
+  function camNote(k, vars) {
+    const m = $('#camMsg'), t = G.t(k, vars);
+    m.textContent = t;
+    setTimeout(() => { if (m.textContent === t) m.textContent = G.t('cam.hint'); }, 5000);
+  }
+  function startAlign(p, ptr) {
+    if (!S.ok || !st.camStream || !video.videoWidth) return;
+    const W = overlay.clientWidth, H = overlay.clientHeight;
+    const q = camProjector(W, H).proj(p.az, p.elev);
+    if (!q) return;
+    if (Math.abs(q[0] - W / 2) > W / 6) { camNote('al.center'); return; }      /* ai lati l'errore del campo visivo falserebbe il risultato */
+    closeCard(); video.pause();
+    al = { peak: p, x: q[0], y: q[1], o: { X: S.X, Y: S.Y, Z: S.Z, angle: S.screenAngle() }, view: S.view(),
+      decl: correction() - set.offset, val: set.offset, ptr };
+    $('#page-camera').classList.add('allinea');
+    renderAlign(); requestDraw();
+  }
+  function endAlign() {
+    clearTimeout(press && press.t); press = null;
+    if (!al) return;
+    al = null;
+    $('#page-camera').classList.remove('allinea');
+    if (st.camStream) video.play().catch(() => { });
+    requestDraw();
+  }
+  function renderAlign() {
+    const drag = !!al.ptr, over = Math.abs(al.val) > OFF_MAX;
+    $('#alignBar').classList.toggle('pronto', !drag);
+    $('#btnAlignYes').disabled = over;
+    $('#alignMsg').textContent = drag ? G.t('al.drag') : G.t(over ? 'al.limit' : 'al.value', { v: signed(al.val) });
+  }
+  function moveAlign(x, y) {
+    const W = overlay.clientWidth, H = overlay.clientHeight;
+    al.x = clamp(al.x + x - al.ptr.x, 0, W); al.y = clamp(al.y + y - al.ptr.y, 0, H);
+    al.ptr.x = x; al.ptr.y = y;
+    al.val = Math.round(wrap180(al.peak.az - camProjector(W, H, al.o, 0).azAt(al.x, al.y) - al.decl) * 10) / 10 || 0;
+    renderAlign(); requestDraw();
+  }
+  function drawAlign(ctx, W, H, headTrue) {
+    if (st.res && st.res.elev === 0) drawProfile(ctx, st.res.horizon, camProjector(W, H, al.o, al.decl + al.val).proj, headTrue, set.fov * 0.9 + 10);
+    const it = { x: al.x, y: al.y - 10, l1: al.peak.name, l2: label2(al.peak), peak: al.peak };
+    drawPills(ctx, placePills(ctx, [it], W, -100, [], 1), 0.82);
+    /* mirino: anello aperto al centro, per vedere la cima */
+    for (const [c, w] of [['rgba(12,34,56,.8)', 5], ['#ffffff', 2]]) {
+      ctx.strokeStyle = c; ctx.lineWidth = w;
+      ctx.beginPath(); ctx.arc(al.x, al.y, 11, 0, Math.PI * 2);
+      for (const [a, b] of [[-1, 0], [1, 0], [0, 1]]) { ctx.moveTo(al.x + a * 4, al.y + b * 4); ctx.lineTo(al.x + a * 17, al.y + b * 17); }
+      ctx.stroke();
+    }
+    ctx.lineWidth = 1;
+  }
+  overlay.addEventListener('pointerdown', e => {
+    if (al) {
+      if (al.ptr) return;
+      try { overlay.setPointerCapture(e.pointerId); } catch (er) { }
+      al.ptr = { id: e.pointerId, x: e.clientX, y: e.clientY }; renderAlign();
+      return;
+    }
+    pressed = false;
+    clearTimeout(press && press.t); press = null;
+    if (!e.isPrimary) return;
+    const r = overlay.getBoundingClientRect();
+    const p = hitTest(st.camRects, e.clientX - r.left, e.clientY - r.top);
+    if (!p) return;
+    press = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY };
+    press.t = setTimeout(() => {
+      const q = press; press = null; pressed = true;
+      try { overlay.setPointerCapture(q.id); } catch (er) { }
+      startAlign(p, { id: q.id, x: q.x, y: q.y });
+    }, PRESS_MS);
+  });
+  overlay.addEventListener('pointermove', e => {
+    if (al) { if (al.ptr && al.ptr.id === e.pointerId) moveAlign(e.clientX, e.clientY); return; }
+    if (!press || press.id !== e.pointerId) return;
+    press.x = e.clientX; press.y = e.clientY;
+    if (Math.hypot(press.x - press.x0, press.y - press.y0) > 10) { clearTimeout(press.t); press = null; }
+  });
+  function alignUp(e) {
+    clearTimeout(press && press.t); press = null;
+    if (al && al.ptr && al.ptr.id === e.pointerId) { al.ptr = null; renderAlign(); }
+  }
+  overlay.addEventListener('pointerup', alignUp);
+  overlay.addEventListener('pointercancel', alignUp);
+  overlay.addEventListener('contextmenu', e => e.preventDefault());
+  $('#btnAlignNo').addEventListener('click', endAlign);
+  $('#btnAlignYes').addEventListener('click', () => {
+    if (!al || Math.abs(al.val) > OFF_MAX) return;
+    setOffset(al.val); endAlign();
+    camNote('al.done', { v: signed(set.offset) });
+  });
+  window.addEventListener('resize', endAlign);      /* dispositivo ruotato: l'immagine ferma non corrisponde più */
+
   overlay.addEventListener('click', e => {
+    if (al || pressed) { pressed = false; return; }
     const r = overlay.getBoundingClientRect();
     const hit = hitTest(st.camRects, e.clientX - r.left, e.clientY - r.top, st.camDots);
     if (hit) openCard(hit); else closeCard();
@@ -1157,7 +1442,7 @@
     const dec = declination(p);
     $('#noteDecl').textContent = G.t('setup.decl', { v: (dec >= 0 ? '+' : '') + G.num(dec, 1) });
     $('#rngOffset').value = set.offset;
-    $('#valOffset').textContent = (set.offset >= 0 ? '+' : '') + G.num(set.offset, 1) + '°';
+    $('#valOffset').textContent = signed(set.offset) + '°';
     $('#rngFov').value = set.fov;
     $('#valFov').textContent = set.fov + '°';
     $('#noteVersione').textContent = 'il baldOcchiale v' + CONFIG.versione + ' · ' + CONFIG.data;
@@ -1186,8 +1471,8 @@
     try { await D.enforceLimit(set.cacheMB * 1048576, null); } catch (e) { }
     refreshSetup();
   }));
-  $('#rngOffset').addEventListener('input', e => { set.offset = parseFloat(e.target.value); save(); refreshSetup(); requestDraw(); });
-  $('#btnOffsetReset').addEventListener('click', () => { set.offset = DEF.offset; save(); refreshSetup(); requestDraw(); });
+  $('#rngOffset').addEventListener('input', e => { setOffset(parseFloat(e.target.value)); refreshSetup(); });
+  $('#btnOffsetReset').addEventListener('click', () => { setOffset(DEF.offset); refreshSetup(); });
   $('#rngFov').addEventListener('input', e => { set.fov = parseInt(e.target.value, 10); save(); refreshSetup(); requestDraw(); });
   $('#btnFovReset').addEventListener('click', () => { set.fov = DEF.fov; save(); refreshSetup(); requestDraw(); });
   $('#btnClear').addEventListener('click', async () => {

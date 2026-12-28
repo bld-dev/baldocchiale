@@ -43,12 +43,13 @@ input[type=range]::-webkit-slider-thumb { box-shadow: none; }
 
 /* comandi sopra il panorama e la fotocamera */
 .statusline { text-shadow: none; }
-.followbtn, .zoombox, .elevbox { border: 0; background: rgba(48, 100, 135, .82); color: var(--txt); } .followbtn.on { background: var(--c); color: var(--sky-su); box-shadow: none; }
+.followbtn, .findbtn, .zoombox, .elevbox { border: 0; background: rgba(48, 100, 135, .82); color: var(--txt); } .followbtn.on, .findbtn.on { background: var(--c); color: var(--sky-su); box-shadow: none; }
 .zbtn, .ebtn { color: var(--txt); }
 .elevpill, .camhud, .cammsg { background: rgba(12, 34, 56, .84); }
 #progressBar { box-shadow: none; } .shotbtn span { box-shadow: none; }
 
 /* scheda della vetta, finestre, pannelli a tutto schermo: fondo pieno */
+.findbox { background: var(--sky-finestra); box-shadow: 0 18px 50px rgba(5, 20, 34, .5); }
 .card, .dlgbox { background: var(--sky-finestra) !important; border-color: var(--line) !important; box-shadow: 0 18px 50px rgba(5, 20, 34, .5); } .card { border-radius: 26px 26px 0 0; } .dlgbox { border-radius: 26px !important; }
 /* finestra "Vuoi chiudere ...?": uguale in tutte le baldo apps, i colori sono scritti qui e non cambiano col tema */
 .dialog.chiudi { background: rgba(0, 0, 0, .6); z-index: 1001; }      /* sopra allo splash */

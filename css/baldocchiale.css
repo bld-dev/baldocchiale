@@ -153,6 +153,28 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .elevgrp { left: 10px; bottom: 40px; }
 .ctllabel { font-size: 10px; color: var(--muted); text-align: center; white-space: nowrap; pointer-events: none; }
 .elevpill b { display: block; font-size: 13px; color: var(--txt); font-weight: 600; }
+/* ricerca vetta: lente sotto lo zoom, campo coi risultati, frecce ai lati */
+.findbtn {
+  width: 44px; height: 44px; margin-top: 7px; padding: 0; border-radius: 50%; border: 1px solid var(--line);
+  background: rgba(15, 21, 28, .85); color: var(--txt); display: grid; place-items: center; cursor: pointer;
+}
+.findbox {
+  position: absolute; left: 10px; right: 64px; top: 8px; z-index: 8; display: none; flex-direction: column;
+  max-height: calc(100% - 50px); padding: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 18px;
+}
+.findbox.on { display: flex; }
+.findbox .inp { flex: none; font-size: 16px; }      /* sotto i 16px iPhone ingrandisce la pagina */
+.findbox .note { flex: none; margin: 8px 4px 0; }
+.findbox .note:empty { display: none; }
+.findlist { min-height: 0; margin-top: 6px; overflow-y: auto; touch-action: pan-y; -webkit-overflow-scrolling: touch; }
+.findlist:empty { display: none; }
+.findlist .pk { width: 100%; padding: 10px 4px; border: 0; border-bottom: 1px solid var(--line); background: none; text-align: left; }
+.findlist .pk:last-child { border-bottom: 0; }
+.findlist .pk > div { min-width: 0; }
+.frec { position: absolute; top: max(39%, 296px); width: 24px; height: 96px; margin-top: -48px; z-index: 4; display: none; pointer-events: none; }
+.frec path { fill: rgba(12, 34, 56, .6); stroke: none; }
+.frec.on { display: block; }
+.frec.sx { left: 8px; } .frec.dx { right: 13px; }
 /* scheda dettagli vetta */
 .card {
   position: fixed; left: 0; right: 0; bottom: calc(var(--tab-h) + env(safe-area-inset-bottom)); z-index: 41;
@@ -205,6 +227,17 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
   font-size: 12px; color: var(--txt); line-height: 1.4; pointer-events: none;
 }
 .cammsg:empty { display: none; }
+/* allineamento: al posto del messaggio e dello scatto */
+.alignbar {
+  position: absolute; left: 10px; right: 10px; bottom: 10px; z-index: 8; display: none; max-width: 480px; margin: 0 auto;
+  padding: 12px 14px; background: rgba(12, 34, 56, .9); border-radius: 14px;
+}
+.alignbar p { margin: 0; font-size: 14px; line-height: 1.4; }
+.alignbar .dlgbtns { display: none; }
+.alignbar.pronto .dlgbtns { display: flex; }
+.alignbar .btn:disabled { opacity: .4; }
+#page-camera.allinea .alignbar { display: block; }
+#page-camera.allinea .cammsg, #page-camera.allinea .shotbtn { display: none; }
 /* pulsante di scatto */
 .shotbtn {
   position: absolute; left: 50%; bottom: 64px; transform: translateX(-50%); z-index: 6;
@@ -331,6 +364,8 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 0; bord
   #tabbar .setup-side { display: flex; margin-top: auto; }
   #progress { top: 0; left: calc(var(--side-w) + env(safe-area-inset-left)); }
   .panowrap { flex: 1 1 auto; }
+  /* schermo basso: le frecce stanno accanto ai comandi, non sotto */
+  .frec { top: 45%; } .frec.sx { left: 68px; } .frec.dx { right: 68px; }
 
   .gate { bottom: 14px; left: var(--side-w); }
   .card { bottom: 0; left: var(--side-w); }
