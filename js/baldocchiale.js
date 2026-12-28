@@ -12,7 +12,7 @@
   const $ = s => document.querySelector(s);
 
   /* ---------- Impostazioni (salvate sul telefono) ---------- */
-  const DEF = { lang: 'it', cacheMB: 100, offset: 0, fov: 65, qty: 1 };
+  const DEF = { lang: 'it', cacheMB: 100, offset: 0, fov: 65, qty: 1, real: false };
   const ELEV = [0, 50, 100, 200, 500, 1000, 2000];   /* passi dell'elevazione (m sopra il terreno) */
   const ZMAX = 12;                             /* zoom massimo del panorama */
   const ZMIN = 0.5;                            /* zoom minimo: sotto 1 i pulsanti vanno a passi di 0,1 */
@@ -125,6 +125,7 @@
       if (favBusy) { history.pushState({ bc: st.page }, ''); return; }   /* durante il download resta aperto */
       closeAdd(); return;
     }
+    if (cal.on) { endCalib(); history.pushState({ bc: st.page }, ''); return; }
     if (al) { endAlign(); history.pushState({ bc: st.page }, ''); return; }
     if (find.open) { closeFind(); history.pushState({ bc: st.page }, ''); return; }
     if ($('#card').classList.contains('on')) { closeCard(); history.pushState({ bc: st.page }, ''); return; }
@@ -517,7 +518,7 @@
     /* le montagne stanno al centro: la fascia dall'angolo più basso al più alto è centrata
        un po' sotto la metà, così sopra resta posto per le etichette in diagonale */
     let vpx = (bottom * 0.5) / (hMax - hMin + 0.3);
-    vpx = clamp(vpx, base, base * 6) * st.zoom;
+    vpx = (set.real ? base : clamp(vpx, base, base * 6)) * st.zoom;      /* proporzioni reali: stessa scala nelle due direzioni */
     const midY = bottom * 0.58, midA = (hMin + hMax) / 2;
     const y0 = a => midY - (a - midA) * vpx;
     /* trascinando in verticale le montagne si possono alzare o abbassare liberamente:
@@ -791,15 +792,24 @@
     else if (st.zoom < 0.95) low = st.zoom + 0.1;
     if (low) { st.zoom = clamp(Math.round(low * 10) / 10, zoomMin(), 1); st.vPan = 0; renderZoom(); requestDraw(); return; }
     /* i pulsanti ingrandiscono sul crinale davanti a te (linea del cielo al centro) */
+    zoomOnRidge(st.zoom * f, gm);
+  }
+  /* zoom z con il crinale al centro della vista portato a poco più di metà schermo */
+  function zoomOnRidge(z, gm) {
     let ang = gm.angOf((gm.topT + gm.bottom) / 2);
     const R = st.res;
     if (R) {
       const hor = R.horizon, f0 = wrap360(st.center) / hor.step, i0 = Math.floor(f0), t = f0 - i0;
       ang = hor.far[i0 % hor.nAz] * (1 - t) + hor.far[(i0 + 1) % hor.nAz] * t;
     }
-    /* il crinale viene portato a poco più di metà schermo */
-    setZoomAt(st.zoom * f, st.center, ang, W / 2, gm.bottom * 0.58);
+    setZoomAt(z, st.center, ang, pano.clientWidth / 2, gm.bottom * 0.58);
   }
+  /* Proporzioni reali: spento = altezze accentuate fino a 6 volte. Lo zoom non cambia */
+  function renderReal() { $('#btnReal').classList.toggle('on', set.real); $('#btnReal').setAttribute('aria-pressed', set.real); }
+  $('#btnReal').addEventListener('click', () => {
+    set.real = !set.real; save(); renderReal();
+    zoomOnRidge(st.zoom, panoGeom(pano.clientWidth, pano.clientHeight));
+  });
   function renderZoom() { $('#zoomVal').textContent = (Math.round(st.zoom * 10) / 10).toString().replace('.', G.lang === 'it' ? ',' : '.') + '×'; }
   $('#btnZoomIn').addEventListener('click', () => zoomStep(1.6));
   $('#btnZoomOut').addEventListener('click', () => zoomStep(1 / 1.6));
@@ -1114,12 +1124,11 @@
     return (L / 2) / Math.tan(fov / 2);
   }
   /* proiezione dalla direzione (azimut vero, angolo) al punto sullo schermo della fotocamera */
-  function camProjector(W, H, o, corr) {       /* o, corr: orientamento e correzione da usare al posto di quelli attuali */
+  function camProjector(W, H, corr) {       /* corr: correzione da usare al posto di quella attuale */
     if (corr === undefined) corr = correction();
-    o = o || S;
     const f = focal(W, H);
-    const th = (o.angle === undefined ? S.screenAngle() : o.angle) * DEG, cT = Math.cos(th), sT = Math.sin(th);
-    const X = o.X, Y = o.Y, Zv = o.Z;
+    const th = S.screenAngle() * DEG, cT = Math.cos(th), sT = Math.sin(th);
+    const X = S.X, Y = S.Y, Zv = S.Z;
     const proj = (azTrue, el) => {
       const a = (azTrue - corr) * DEG, e = el * DEG, ce = Math.cos(e);
       const t0 = Math.sin(a) * ce, t1 = Math.cos(a) * ce, t2 = Math.sin(e);
@@ -1130,13 +1139,14 @@
       const sx = dx * cT - dy * sT, su = dx * sT + dy * cT;
       return [W / 2 + f * sx / -dz, H / 2 - f * su / -dz];
     };
-    /* proiezione inversa: dal punto sullo schermo all'azimut magnetico, telefono inclinato compreso */
-    const azAt = (x, y) => {
+    /* proiezione inversa: dal punto sullo schermo ad azimut magnetico e angolo, telefono inclinato compreso */
+    const dirAt = (x, y) => {
       const sx = (x - W / 2) / f, su = (H / 2 - y) / f;
       const dx = sx * cT + su * sT, dy = su * cT - sx * sT;
-      return wrap360(Math.atan2(dx * X[0] + dy * Y[0] - Zv[0], dx * X[1] + dy * Y[1] - Zv[1]) / DEG);
+      const t = [0, 1, 2].map(i => dx * X[i] + dy * Y[i] - Zv[i]);
+      return { az: wrap360(Math.atan2(t[0], t[1]) / DEG), el: Math.atan2(t[2], Math.hypot(t[0], t[1])) / DEG };
     };
-    return { proj, azAt, f, corr };
+    return { proj, dirAt, f, corr };
   }
   /* linea del cielo sopra la fotocamera */
   function drawProfile(ctx, hor, proj, headTrue, span) {
@@ -1182,8 +1192,8 @@
     st.camRects = []; st.camDots = [];
     const hud = $('#camHud');
     if (!S.ok) { hud.textContent = '—'; return; }
-    const v = al ? al.view : S.view(), off = al ? al.val : set.offset;
-    const headTrue = wrap360(v.heading + (al ? al.decl + al.val : correction()));
+    const v = S.view(), off = al ? al.val : set.offset;
+    const headTrue = wrap360(v.heading + correction() - set.offset + off);
     hud.textContent = G.dir16(headTrue) + ' ' + G.num(headTrue, 0) + '° · ' + (v.pitch >= 0 ? '+' : '') + G.num(v.pitch, 1) + '°' +
       (off ? ' · ' + G.t('st.corr', { v: signed(off) }) : '');
     if (al) { drawAlign(ctx, W, H, headTrue); return; }
@@ -1286,9 +1296,10 @@
   $('#btnShot').addEventListener('click', e => { e.stopPropagation(); takePhoto(); });
 
   /* ---------- Allineamento su una vetta ----------
-     Pressione lunga su un nome: immagine e orientamento si fermano, il nome si trascina sulla cima reale
-     e dalla sua posizione si ricava la correzione manuale. Si può trascinare da qualsiasi punto dello
-     schermo, così il dito non copre la cima. Si corregge solo la direzione. */
+     Pressione lunga su un nome, poi si trascina sulla cima reale. Immagine e bussola restano attive: il nome segue
+     il dispositivo a ogni lettura dei sensori e il trascinamento cambia solo la correzione, così il movimento
+     della mano non entra nel calcolo. Si può trascinare da qualsiasi punto dello schermo, per non coprire la cima.
+     Si salva solo la direzione. */
   const PRESS_MS = 500, OFF_MAX = 20;
   let press = null, pressed = false;           /* pressed: il "click" che segue la pressione lunga va ignorato */
   function camNote(k, vars) {
@@ -1302,9 +1313,9 @@
     const q = camProjector(W, H).proj(p.az, p.elev);
     if (!q) return;
     if (Math.abs(q[0] - W / 2) > W / 6) { camNote('al.center'); return; }      /* ai lati l'errore del campo visivo falserebbe il risultato */
-    closeCard(); video.pause();
-    al = { peak: p, x: q[0], y: q[1], o: { X: S.X, Y: S.Y, Z: S.Z, angle: S.screenAngle() }, view: S.view(),
-      decl: correction() - set.offset, val: set.offset, ptr };
+    closeCard();
+    /* raw: correzione esatta; val: al decimo; del: spostamento in altezza del nome, solo sullo schermo */
+    al = { peak: p, raw: set.offset, val: set.offset, del: 0, ptr };
     $('#page-camera').classList.add('allinea');
     renderAlign(); requestDraw();
   }
@@ -1313,7 +1324,6 @@
     if (!al) return;
     al = null;
     $('#page-camera').classList.remove('allinea');
-    if (st.camStream) video.play().catch(() => { });
     requestDraw();
   }
   function renderAlign() {
@@ -1322,22 +1332,31 @@
     $('#btnAlignYes').disabled = over;
     $('#alignMsg').textContent = drag ? G.t('al.drag') : G.t(over ? 'al.limit' : 'al.value', { v: signed(al.val) });
   }
+  const alignProj = (W, H) => camProjector(W, H, correction() - set.offset + al.raw);
+  const alignPoint = pr => pr.proj(al.peak.az, al.peak.elev + al.del);     /* dove sta adesso il nome sullo schermo */
   function moveAlign(x, y) {
-    const W = overlay.clientWidth, H = overlay.clientHeight;
-    al.x = clamp(al.x + x - al.ptr.x, 0, W); al.y = clamp(al.y + y - al.ptr.y, 0, H);
+    const W = overlay.clientWidth, H = overlay.clientHeight, pr = alignProj(W, H), q = alignPoint(pr);
+    const dx = x - al.ptr.x, dy = y - al.ptr.y;
     al.ptr.x = x; al.ptr.y = y;
-    al.val = Math.round(wrap180(al.peak.az - camProjector(W, H, al.o, 0).azAt(al.x, al.y) - al.decl) * 10) / 10 || 0;
+    if (!q) return;
+    const n = pr.dirAt(clamp(q[0] + dx, 0, W), clamp(q[1] + dy, 0, H));
+    al.raw = wrap180(al.peak.az - n.az - (correction() - set.offset));
+    al.val = Math.round(al.raw * 10) / 10 || 0;
+    al.del = n.el - al.peak.elev;
     renderAlign(); requestDraw();
   }
   function drawAlign(ctx, W, H, headTrue) {
-    if (st.res && st.res.elev === 0) drawProfile(ctx, st.res.horizon, camProjector(W, H, al.o, al.decl + al.val).proj, headTrue, set.fov * 0.9 + 10);
-    const it = { x: al.x, y: al.y - 10, l1: al.peak.name, l2: label2(al.peak), peak: al.peak };
+    const pr = alignProj(W, H), q = alignPoint(pr);
+    if (st.res && st.res.elev === 0) drawProfile(ctx, st.res.horizon, pr.proj, headTrue, set.fov * 0.9 + 10);
+    if (!q || q[0] < -20 || q[0] > W + 20) return;
+    const [ax, ay] = q;
+    const it = { x: ax, y: ay - 10, l1: al.peak.name, l2: label2(al.peak), peak: al.peak };
     drawPills(ctx, placePills(ctx, [it], W, -100, [], 1), 0.82);
     /* mirino: anello aperto al centro, per vedere la cima */
     for (const [c, w] of [['rgba(12,34,56,.8)', 5], ['#ffffff', 2]]) {
       ctx.strokeStyle = c; ctx.lineWidth = w;
-      ctx.beginPath(); ctx.arc(al.x, al.y, 11, 0, Math.PI * 2);
-      for (const [a, b] of [[-1, 0], [1, 0], [0, 1]]) { ctx.moveTo(al.x + a * 4, al.y + b * 4); ctx.lineTo(al.x + a * 17, al.y + b * 17); }
+      ctx.beginPath(); ctx.arc(ax, ay, 11, 0, Math.PI * 2);
+      for (const [a, b] of [[-1, 0], [1, 0], [0, 1]]) { ctx.moveTo(ax + a * 4, ay + b * 4); ctx.lineTo(ax + a * 17, ay + b * 17); }
       ctx.stroke();
     }
     ctx.lineWidth = 1;
@@ -1381,7 +1400,6 @@
     setOffset(al.val); endAlign();
     camNote('al.done', { v: signed(set.offset) });
   });
-  window.addEventListener('resize', endAlign);      /* dispositivo ruotato: l'immagine ferma non corrisponde più */
 
   overlay.addEventListener('click', e => {
     if (al || pressed) { pressed = false; return; }
@@ -1389,6 +1407,34 @@
     const hit = hitTest(st.camRects, e.clientX - r.left, e.clientY - r.top, st.camDots);
     if (hit) openCard(hit); else closeCard();
   });
+
+  /* =================================================================
+     CALIBRAZIONE DELLA BUSSOLA: a ogni avvio, dopo lo splash e quando la bussola
+     dà i dati. Il browser non dice se il sensore è calibrato: si misura il movimento
+     a 8, cioè quanti gradi il dispositivo ruota attorno a ciascuno dei suoi tre assi.
+     ================================================================= */
+  const CAL_DEG = 240, CAL_MIN = 25;           /* gradi richiesti per asse; sotto CAL_MIN gradi al secondo non si conta */
+  const cal = { done: false, on: false, acc: [0, 0, 0], prev: null, t: 0 };
+  function calibra() {
+    if (cal.done || (!cal.on && (!S.ok || $('#splash') || leaving))) return;
+    if (!cal.on) { cal.on = true; $('#calib').classList.add('on'); }
+    const now = { X: S.X, Y: S.Y, Z: S.Z }, t = S.stamp;
+    if (cal.prev && t - cal.t < 40) return;
+    if (cal.prev && t - cal.t < 500) {
+      const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], p = cal.prev;
+      const w = [dot(now.Y, p.Z), dot(now.Z, p.X), dot(now.X, p.Y)];
+      w.forEach((v, i) => {
+        const g = Math.abs(Math.asin(clamp(v, -1, 1))) / DEG;
+        if (g / (t - cal.t) * 1000 > CAL_MIN) cal.acc[i] = Math.min(CAL_DEG, cal.acc[i] + g);
+      });
+      const f = (cal.acc[0] + cal.acc[1] + cal.acc[2]) / (3 * CAL_DEG);
+      $('#calFill').style.width = Math.round(f * 100) + '%'; $('#calBar').setAttribute('aria-valuenow', Math.round(f * 100));
+      if (f >= 1) { cal.done = true; $('#calText').textContent = G.t('cal.done'); setTimeout(endCalib, 900); }
+    }
+    cal.prev = now; cal.t = t;
+  }
+  function endCalib() { cal.done = true; cal.on = false; $('#calib').classList.remove('on'); }
+  $('#btnCalSkip').addEventListener('click', endCalib);
 
   /* =================================================================
      CICLO DI DISEGNO (solo per la pagina visibile)
@@ -1399,6 +1445,7 @@
   function loop(t) {
     requestAnimationFrame(loop);
     if (document.hidden) return;
+    if (!cal.done) calibra();
     if (S.ok && $('#sensorGate').classList.contains('on')) updateGate();
     if (st.page === 'panorama') {
       if (st.follow && S.ok) {
@@ -1694,7 +1741,7 @@
      AVVIO
      ================================================================= */
   G.applyI18n();
-  setFollow(true); renderZoom(); renderElev();
+  setFollow(true); renderZoom(); renderReal(); renderElev();
   history.replaceState({ bcRoot: true }, '');
   history.pushState({ bc: 'panorama' }, '');
   showPage('panorama');

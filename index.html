@@ -9,11 +9,11 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="il baldOcchiale">
 <title>il baldOcchiale</title>
-<link rel="manifest" href="manifest.webmanifest?v=1.01.034">
-<link rel="icon" type="image/svg+xml" href="img/icon.svg?v=1.01.034">
-<link rel="apple-touch-icon" href="img/icon-192.png?v=1.01.034">
-<link rel="stylesheet" href="css/baldocchiale.css?v=1.01.034">
-<link rel="stylesheet" href="css/sky.css?v=1.01.034">
+<link rel="manifest" href="manifest.webmanifest?v=1.01.035">
+<link rel="icon" type="image/svg+xml" href="img/icon.svg?v=1.01.035">
+<link rel="apple-touch-icon" href="img/icon-192.png?v=1.01.035">
+<link rel="stylesheet" href="css/baldocchiale.css?v=1.01.035">
+<link rel="stylesheet" href="css/sky.css?v=1.01.035">
 </head>
 <body>
 
@@ -72,6 +72,8 @@
             <button class="zbtn" id="btnZoomOut" aria-label="Zoom −">−</button>
           </div>
           <div class="ctllabel" data-i18n="ctl.zoom"></div>
+          <button id="btnReal" class="findbtn" aria-label="Proporzioni reali">1:1</button>
+          <div class="ctllabel due" data-i18n="ctl.real"></div>
           <button id="btnFind" class="findbtn" aria-label="Ricerca vetta">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>
           </button>
@@ -300,6 +302,21 @@
   <div id="tutorial" class="fullpanel"></div>
 </div>
 
+<!-- ===== Calibrazione della bussola, a ogni avvio: si chiude da sola a movimento completato oppure con Salta ===== -->
+<div id="calib" class="dialog" role="dialog" aria-labelledby="calTitle">
+  <div class="dlgbox">
+    <h2 id="calTitle" data-i18n="cal.title"></h2>
+    <svg class="caldis" viewBox="0 0 200 110" aria-hidden="true">
+      <path id="calOtto" d="M100 55C125 15 180 15 180 55S125 95 100 55S20 15 20 55S75 95 100 55Z"/>
+      <g><rect x="-9" y="-16" width="18" height="32" rx="4"/><path d="M-3 12h6"/>
+        <animateMotion dur="3.2s" repeatCount="indefinite" path="M100 55C125 15 180 15 180 55S125 95 100 55S20 15 20 55S75 95 100 55Z"/></g>
+    </svg>
+    <p id="calText" data-i18n="cal.text"></p>
+    <div class="calbar" id="calBar" role="progressbar" aria-labelledby="calTitle" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="calFill"></i></div>
+    <div class="dlgbtns"><button class="btn" id="btnCalSkip" data-i18n="cal.skip"></button></div>
+  </div>
+</div>
+
 <!-- ===== Avvisi (chiusura, conferme): fuori dal contenitore, per stare anche sopra allo splash ===== -->
 <div id="dialog" class="dialog">
   <div class="dlgbox">
@@ -311,12 +328,12 @@
   </div>
 </div>
 
-<script src="js/config.js?v=1.01.034"></script>
-<script src="js/splash.js?v=1.01.034"></script>
-<script src="js/i18n.js?v=1.01.034"></script>
-<script src="js/data.js?v=1.01.034"></script>
-<script src="js/declinazione.js?v=1.01.034"></script>
-<script src="js/sensors.js?v=1.01.034"></script>
-<script src="js/baldocchiale.js?v=1.01.034"></script>
+<script src="js/config.js?v=1.01.035"></script>
+<script src="js/splash.js?v=1.01.035"></script>
+<script src="js/i18n.js?v=1.01.035"></script>
+<script src="js/data.js?v=1.01.035"></script>
+<script src="js/declinazione.js?v=1.01.035"></script>
+<script src="js/sensors.js?v=1.01.035"></script>
+<script src="js/baldocchiale.js?v=1.01.035"></script>
 </body>
 </html>

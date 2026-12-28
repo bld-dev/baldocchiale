@@ -158,6 +158,8 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
   width: 44px; height: 44px; margin-top: 7px; padding: 0; border-radius: 50%; border: 1px solid var(--line);
   background: rgba(15, 21, 28, .85); color: var(--txt); display: grid; place-items: center; cursor: pointer;
 }
+.findbtn { font-size: 14px; font-weight: 700; }
+.ctllabel.due { width: 56px; margin: 0 -6px; white-space: normal; line-height: 1.15; }
 .findbox {
   position: absolute; left: 10px; right: 64px; top: 8px; z-index: 8; display: none; flex-direction: column;
   max-height: calc(100% - 50px); padding: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 18px;
@@ -171,7 +173,7 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .findlist .pk { width: 100%; padding: 10px 4px; border: 0; border-bottom: 1px solid var(--line); background: none; text-align: left; }
 .findlist .pk:last-child { border-bottom: 0; }
 .findlist .pk > div { min-width: 0; }
-.frec { position: absolute; top: max(39%, 296px); width: 24px; height: 96px; margin-top: -48px; z-index: 4; display: none; pointer-events: none; }
+.frec { position: absolute; top: max(39%, 382px); width: 24px; height: 96px; margin-top: -48px; z-index: 4; display: none; pointer-events: none; }
 .frec path { fill: rgba(12, 34, 56, .6); stroke: none; }
 .frec.on { display: block; }
 .frec.sx { left: 8px; } .frec.dx { right: 13px; }
@@ -341,6 +343,16 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 0; bord
 .note.err:empty { display: none; }
 .leaflet-container { background: var(--panel2); font: inherit; }
 
+/* ---------- Calibrazione della bussola ---------- */
+#calib .dlgbox { text-align: center; }
+#calib h2 { margin: 0 0 8px; font-size: 18px; }
+#calib p { font-size: 14px; line-height: 1.4; }
+.caldis { width: 200px; height: 110px; max-width: 100%; }
+.caldis > path { stroke: rgba(255, 255, 255, .35); stroke-dasharray: 5 5; }
+.caldis rect { fill: var(--c); stroke: none; } .caldis g path { stroke: #0c2238; }
+.calbar { height: 8px; margin: 12px 0 4px; border-radius: 99px; background: rgba(5, 20, 34, .4); overflow: hidden; }
+.calbar i { display: block; width: 0; height: 100%; border-radius: 99px; background: var(--c); transition: width .15s; }
+
 /* =====================================================================
    ORIZZONTALE (telefono): niente barra del titolo, schede a sinistra,
    titolo impilato in alto nella barra delle schede, Setup in fondo.
@@ -393,3 +405,10 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 0; bord
   font: 500 calc(var(--u) * 2.9)/1.2 system-ui, -apple-system, Roboto, sans-serif; }
 #splash .sp-firma div + div { margin-top: calc(var(--u) * 3.9); }
 #splash .sp-firma b { font-weight: 800; }
+
+/* schermo molto basso: comandi del Panorama più compatti, così ci stanno tutti */
+@media (orientation: landscape) and (max-height: 380px) {
+  .followbtn { top: 4px; } .modelabel { top: 49px; } .zoomgrp { top: 66px; gap: 1px; }
+  .zbtn { height: 30px; } .findbtn { width: 38px; height: 38px; margin-top: 3px; }
+  #calib .caldis { height: 70px; }
+}
