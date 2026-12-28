@@ -39,7 +39,9 @@ window.BALDOCCHIALE = window.BALDOCCHIALE || {};
   function headingOf(v) { return (Math.atan2(v[0], v[1]) / DEG + 360) % 360; }
 
   function feed(m) {
-    const k = S.ok ? 0.25 : 1;    /* smussamento: 25% del nuovo valore */
+    /* smussamento a tempo (0,06 s): con dati fitti toglie il tremolio, con dati radi si va subito al valore nuovo.
+       Con una percentuale fissa, se i dati si fermavano la bussola restava a metà strada */
+    const now = performance.now(), k = S.ok ? 1 - Math.exp(-(now - S.stamp) / 60) : 1;
     const mix = (o, n) => [o[0] + (n[0] - o[0]) * k, o[1] + (n[1] - o[1]) * k, o[2] + (n[2] - o[2]) * k];
     let Zs = norm(mix(S.Z, m.Z));
     let Ys = mix(S.Y, m.Y);
@@ -47,7 +49,7 @@ window.BALDOCCHIALE = window.BALDOCCHIALE || {};
     Ys = norm(cross(Zs, Xs));
     S.X = Xs; S.Y = Ys; S.Z = Zs;
     S.ok = true;
-    S.stamp = performance.now();
+    S.stamp = now;
   }
 
   function onAbsolute(e) {
