@@ -84,10 +84,7 @@
   /* correzione manuale (gradi, al decimo): dal cursore del Setup o dall'allineamento nella Fotocamera */
   function setOffset(v) {
     v = Math.round(v * 10) / 10 || 0;
-    const d = v - set.offset;
     set.offset = v; save();
-    /* il panorama in Bussola non segue le variazioni sotto i 2°: la correzione si applica subito */
-    if (st.follow && hAvg !== null) { hAvg = wrap360(hAvg + d); st.center = wrap360(st.center + d); }
     renderStatus(); requestDraw();
   }
 
@@ -1440,31 +1437,34 @@
      CICLO DI DISEGNO (solo per la pagina visibile)
      ================================================================= */
   let drawReq = false, lastDraw = 0, lastStamp = -1;
-  let hAvg = null, hMoving = false;
+  /* ogni fotogramma se il telefono ce la fa; altrimenti meno spesso, lasciando libero circa un terzo del tempo */
+  let lastLoop = 0, costo = 5, pausa = 10;
+  function disegna(f) {
+    const t0 = performance.now(); f();
+    costo += (performance.now() - t0 - costo) * 0.1; pausa = Math.max(10, costo * 1.5);
+  }
   function requestDraw() { drawReq = true; }
   function loop(t) {
     requestAnimationFrame(loop);
     if (document.hidden) return;
+    try { passo(t); } finally { lastLoop = t; }
+  }
+  function passo(t) {
     if (!cal.done) calibra();
     if (S.ok && $('#sensorGate').classList.contains('on')) updateGate();
     if (st.page === 'panorama') {
       if (st.follow && S.ok) {
-        /* bussola stabilizzata: con il telefono fermo il panorama resta fermo.
-           Si muove solo se la direzione cambia di oltre 2°, poi la raggiunge con dolcezza. */
-        const h = wrap360(S.view().heading + correction());
-        hAvg = hAvg === null ? h : wrap360(hAvg + wrap180(h - hAvg) * 0.12);
-        const diff = wrap180(hAvg - st.center);
-        if (!hMoving && Math.abs(diff) > 2) hMoving = true;
-        if (hMoving) {
-          st.center = wrap360(st.center + diff * 0.25);
-          if (Math.abs(diff) < 0.3) hMoving = false;
+        /* la direzione è già stabile (giroscopio + bussola): il panorama la segue di continuo, senza soglie */
+        const diff = wrap180(S.view().heading + correction() - st.center);
+        if (Math.abs(diff) > 0.04) {
+          st.center = wrap360(st.center + diff * (1 - Math.exp(-Math.min(200, t - lastLoop) / 60)));
           drawReq = true;
         }
       }
-      if (drawReq && t - lastDraw > 30) { drawReq = false; lastDraw = t; drawPano(); }
+      if (drawReq && t - lastDraw > pausa) { drawReq = false; lastDraw = t; disegna(drawPano); }
     } else if (st.page === 'camera') {
-      if ((S.stamp !== lastStamp || drawReq) && t - lastDraw > 33) {
-        lastStamp = S.stamp; drawReq = false; lastDraw = t; drawCam();
+      if ((S.stamp !== lastStamp || drawReq) && t - lastDraw > pausa) {
+        lastStamp = S.stamp; drawReq = false; lastDraw = t; disegna(drawCam);
       }
       const m = $('#camMsg');
       const ready = st.res && st.res.elev === 0;

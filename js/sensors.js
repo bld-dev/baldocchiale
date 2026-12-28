@@ -1,6 +1,12 @@
 /* =====================================================================
    il baldOcchiale — sensors.js
    Orientamento del telefono (bussola + inclinazione) e posizione GPS.
+   L'orientamento si calcola qui, unendo i sensori:
+   - giroscopio: ogni rotazione, subito e senza scatti;
+   - accelerometro (livella): la verticale, quindi l'orizzonte;
+   - bussola: SOLO la direzione. La sua inclinazione non si usa, perché con
+     disturbi magnetici può inclinare tutto l'orizzonte.
+   Se manca il giroscopio o l'accelerometro si usa quello che c'è.
    Gli assi del telefono sono espressi nel sistema Est-Nord-Alto
    riferito al nord MAGNETICO; la correzione verso il nord vero
    (declinazione + correzione manuale) la applica baldocchiale.js.
@@ -56,9 +62,66 @@ window.BALDOCCHIALE = window.BALDOCCHIALE || {};
     S.stamp = now;
   }
 
+  /* ---------- Unione dei sensori ----------
+     Costanti di tempo in secondi: più sono alte, più conta il giroscopio e meno il tremolio degli altri due */
+  const IOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const T_LIV = 1, T_BUS = 4, T_BUS_FERMO = 15, T_AVVIO = 0.15, AVVIO = 1;
+  const GRAV = 9.81;
+  let tMot = -1e9, tEv = null, avvio = 0, dYaw = null;      /* dYaw: correzione di direzione ancora da applicare (radianti) */
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  /* ruota gli assi del telefono di q radianti attorno a n (asse nel sistema Est-Nord-Alto, lunghezza 1) */
+  function ruota(n, q) {
+    const c = Math.cos(q), t = Math.sin(q);
+    const f = v => { const x = cross(n, v), k = dot(n, v) * (1 - c); return [v[0] * c + x[0] * t + n[0] * k, v[1] * c + x[1] * t + n[1] * k, v[2] * c + x[2] * t + n[2] * k]; };
+    const Z = norm(f(S.Z)), X = norm(cross(f(S.Y), Z));
+    S.Z = Z; S.X = X; S.Y = cross(Z, X);
+  }
+  /* bussola: rotazione attorno alla verticale che porta gli assi attuali su quelli misurati */
+  function bussola(m) {
+    if (performance.now() - tMot > 500) { dYaw = null; feed(m); return; }      /* niente accelerometro: solo bussola, come dato di riserva */
+    if (!S.ok) { S.X = m.X; S.Y = m.Y; S.Z = m.Z; avvio = 0; S.ok = true; }
+    const e = (r, c) => m.X[r] * S.X[c] + m.Y[r] * S.Y[c] + m.Z[r] * S.Z[c];
+    dYaw = Math.atan2(e(1, 0) - e(0, 1), e(0, 0) + e(1, 1));
+  }
+  function onMotion(e) {
+    const g = e.accelerationIncludingGravity, r = e.rotationRate;
+    if (!g || g.x === null || g.x === undefined || !isFinite(g.x + g.y + g.z)) return;
+    const now = performance.now(), t = e.timeStamp || now;
+    if (now - tMot > 500) { avvio = 0; tEv = null; clearTimeout(tFine); }      /* primo dato, o ripresa dopo una pausa */
+    tMot = now;
+    const dt = tEv === null ? 0 : Math.max(0, Math.min(0.1, (t - tEv) / 1000)); tEv = t;
+    if (!S.ok || !dt) return;
+    avvio += dt;
+    /* 1. giroscopio: alpha, beta e gamma di rotationRate sono le rotazioni attorno a X, Y e Z, in gradi al secondo */
+    const giro = !!r && r.alpha !== null && isFinite(r.alpha + r.beta + r.gamma);
+    let vel = 0;
+    if (giro) {
+      const w = [0, 1, 2].map(i => (r.alpha * S.X[i] + r.beta * S.Y[i] + r.gamma * S.Z[i]) * DEG);
+      vel = Math.hypot(w[0], w[1], w[2]);
+      if (vel > 1e-6) ruota([w[0] / vel, w[1] / vel, w[2] / vel], vel * dt);
+    }
+    const veloce = !giro || avvio < AVVIO;                    /* si parte già sui valori misurati */
+    /* 2. livella: la gravità misurata deve puntare in alto. Conta meno se il telefono sta accelerando */
+    const k = IOS ? -1 : 1, mod = Math.hypot(g.x, g.y, g.z);   /* Safari dà le accelerazioni col segno opposto */
+    const peso = veloce ? 1 : Math.max(0, 1 - Math.abs(mod - GRAV) / 1.5);
+    if (mod > 1 && peso) {
+      const u = [0, 1, 2].map(i => k * (g.x * S.X[i] + g.y * S.Y[i] + g.z * S.Z[i]) / mod);
+      const n = [u[1], -u[0], 0], sn = Math.hypot(n[0], n[1]);
+      if (sn > 1e-6) ruota([n[0] / sn, n[1] / sn, 0], Math.atan2(sn, u[2]) * (1 - Math.exp(-dt / (veloce ? T_AVVIO : T_LIV))) * peso);
+    }
+    /* 3. bussola: solo attorno alla verticale. A telefono fermo ancora più lenta, così il disegno non si muove da solo */
+    if (dYaw !== null) {
+      const err = Math.abs(dYaw) / DEG;
+      const tau = veloce ? T_AVVIO : err > 15 ? 1 : vel < 0.5 * DEG && err < 3 ? T_BUS_FERMO : T_BUS;
+      const q = dYaw * (1 - Math.exp(-dt / tau));
+      ruota([0, 0, 1], q); dYaw -= q;
+    }
+    S.stamp = now;
+  }
+
   function onAbsolute(e) {
     if (e.alpha === null || e.alpha === undefined) return;
-    feed(matrix(e.alpha, e.beta || 0, e.gamma || 0));
+    bussola(matrix(e.alpha, e.beta || 0, e.gamma || 0));
   }
 
   /* iPhone: alpha non è riferito al nord; si usa webkitCompassHeading.
@@ -85,7 +148,7 @@ window.BALDOCCHIALE = window.BALDOCCHIALE || {};
       }
     }
     /* ruotare il sistema di -offset equivale a sommare l'offset ad alpha */
-    feed(matrix(e.alpha + iosOffset, b, g));
+    bussola(matrix(e.alpha + iosOffset, b, g));
   }
 
   function onRelative(e) {
@@ -97,6 +160,7 @@ window.BALDOCCHIALE = window.BALDOCCHIALE || {};
   function attach() {
     if (attached) return;
     attached = true;
+    window.addEventListener('devicemotion', onMotion);
     if ('ondeviceorientationabsolute' in window) {
       window.addEventListener('deviceorientationabsolute', onAbsolute);
     } else {
@@ -108,30 +172,27 @@ window.BALDOCCHIALE = window.BALDOCCHIALE || {};
     /* si ascolta subito: dove serve il permesso (iPhone) gli eventi
        arrivano solo dopo il tocco su "Attiva bussola" */
     attach();
-    if (typeof DeviceOrientationEvent !== 'undefined' &&
-        typeof DeviceOrientationEvent.requestPermission === 'function') {
-      S.needPerm = true;
-    }
+    S.needPerm = PERM().length > 0;
   };
+  /* iPhone: orientamento e movimento hanno ognuno il suo permesso, si chiedono con un tocco solo */
+  const PERM = () => [window.DeviceOrientationEvent, window.DeviceMotionEvent].filter(E => E && typeof E.requestPermission === 'function');
   S.requestPermission = async function () {
     try {
-      const r = await DeviceOrientationEvent.requestPermission();
-      if (r === 'granted') { S.needPerm = false; return true; }
+      const l = await Promise.all(PERM().map(E => E.requestPermission()));
+      if (l.every(x => x === 'granted')) { S.needPerm = false; return true; }
     } catch (e) { }
     return false;
   };
 
-  /* direzione e inclinazione: fotocamera posteriore (-Z) o lato alto (Y) se in piano */
-  /* in piano / in verticale con isteresi: niente scatti avanti e indietro vicino al limite */
-  let flatState = false;
+  /* direzione e inclinazione della fotocamera posteriore (-Z). Con il telefono quasi in piano la direzione passa
+     gradualmente al lato alto dello schermo, senza salti */
   S.view = function () {
-    const cam = [-S.Z[0], -S.Z[1], -S.Z[2]];
-    const az = Math.abs(cam[2]);
-    if (!flatState && az > 0.9) flatState = true;
-    else if (flatState && az < 0.75) flatState = false;
-    const flat = flatState;
-    const v = flat ? S.Y : cam;
-    return { heading: headingOf(v), pitch: Math.asin(Math.max(-1, Math.min(1, cam[2]))) / DEG, flat };
+    const cam = [-S.Z[0], -S.Z[1], -S.Z[2]], a = S.screenAngle() * DEG, c = Math.cos(a), t = Math.sin(a);
+    const p = Math.max(0, Math.min(1, (Math.abs(cam[2]) - 0.7) / 0.2)), q = p * p * (3 - 2 * p), v = cam[2] > 0 ? -1 : 1;
+    const lung = (x, y) => Math.hypot(x, y) || 1;
+    const ax = (S.Y[0] * c + S.X[0] * t) * v, ay = (S.Y[1] * c + S.X[1] * t) * v, la = lung(ax, ay), lc = lung(cam[0], cam[1]);
+    return { heading: headingOf([cam[0] / lc * (1 - q) + ax / la * q, cam[1] / lc * (1 - q) + ay / la * q]),
+      pitch: Math.asin(Math.max(-1, Math.min(1, cam[2]))) / DEG };
   };
 
   /* angolo di rotazione dello schermo (0, 90, 180, 270) */
