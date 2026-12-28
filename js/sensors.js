@@ -25,7 +25,9 @@ window.BALDOCCHIALE = window.BALDOCCHIALE || {};
     stamp: 0,
     pos: null,            /* {lat, lon, acc, alt, ts} */
     posError: null,
-    onPos: null
+    onPos: null,
+    velZ: 0,              /* velocità di rotazione attorno alla verticale, gradi al secondo */
+    scarto: null          /* direzione della bussola meno quella del solo giroscopio, gradi: se la bussola è calibrata resta costante */
   };
   let iosOffset = null;   /* differenza tra alpha di iOS e il nord */
   let raw = null;
@@ -67,7 +69,7 @@ window.BALDOCCHIALE = window.BALDOCCHIALE || {};
   const IOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const T_LIV = 1, T_BUS = 4, T_BUS_FERMO = 15, T_AVVIO = 0.15, AVVIO = 1;
   const GRAV = 9.81;
-  let tMot = -1e9, tEv = null, avvio = 0, dYaw = null;      /* dYaw: correzione di direzione ancora da applicare (radianti) */
+  let tMot = -1e9, tEv = null, avvio = 0, dYaw = null, somma = 0, haGiro = false;      /* dYaw: correzione di direzione ancora da applicare (radianti) */
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
   /* ruota gli assi del telefono di q radianti attorno a n (asse nel sistema Est-Nord-Alto, lunghezza 1) */
   function ruota(n, q) {
@@ -82,6 +84,7 @@ window.BALDOCCHIALE = window.BALDOCCHIALE || {};
     if (!S.ok) { S.X = m.X; S.Y = m.Y; S.Z = m.Z; avvio = 0; S.ok = true; }
     const e = (r, c) => m.X[r] * S.X[c] + m.Y[r] * S.Y[c] + m.Z[r] * S.Z[c];
     dYaw = Math.atan2(e(1, 0) - e(0, 1), e(0, 0) + e(1, 1));
+    S.scarto = haGiro ? (somma + dYaw) / DEG : null;
   }
   function onMotion(e) {
     const g = e.accelerationIncludingGravity, r = e.rotationRate;
@@ -94,10 +97,11 @@ window.BALDOCCHIALE = window.BALDOCCHIALE || {};
     avvio += dt;
     /* 1. giroscopio: alpha, beta e gamma di rotationRate sono le rotazioni attorno a X, Y e Z, in gradi al secondo */
     const giro = !!r && r.alpha !== null && isFinite(r.alpha + r.beta + r.gamma);
-    let vel = 0;
+    let vel = 0, velZ = 0;
+    haGiro = giro;
     if (giro) {
       const w = [0, 1, 2].map(i => (r.alpha * S.X[i] + r.beta * S.Y[i] + r.gamma * S.Z[i]) * DEG);
-      vel = Math.hypot(w[0], w[1], w[2]);
+      vel = Math.hypot(w[0], w[1], w[2]); velZ = w[2] / DEG;
       if (vel > 1e-6) ruota([w[0] / vel, w[1] / vel, w[2] / vel], vel * dt);
     }
     const veloce = !giro || avvio < AVVIO;                    /* si parte già sui valori misurati */
@@ -114,9 +118,9 @@ window.BALDOCCHIALE = window.BALDOCCHIALE || {};
       const err = Math.abs(dYaw) / DEG;
       const tau = veloce ? T_AVVIO : err > 15 ? 1 : vel < 0.5 * DEG && err < 3 ? T_BUS_FERMO : T_BUS;
       const q = dYaw * (1 - Math.exp(-dt / tau));
-      ruota([0, 0, 1], q); dYaw -= q;
+      ruota([0, 0, 1], q); dYaw -= q; somma += q;
     }
-    S.stamp = now;
+    S.velZ = velZ; S.stamp = now;
   }
 
   function onAbsolute(e) {

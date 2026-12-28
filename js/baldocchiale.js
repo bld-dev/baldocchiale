@@ -1407,14 +1407,33 @@
 
   /* =================================================================
      CALIBRAZIONE DELLA BUSSOLA: a ogni avvio, dopo lo splash e quando la bussola
-     dà i dati. Il browser non dice se il sensore è calibrato: si misura il movimento
-     a 8, cioè quanti gradi il dispositivo ruota attorno a ciascuno dei suoi tre assi.
+     dà i dati, oppure da Setup con "Ricalibra bussola". Finisce quando:
+     1. il dispositivo è ruotato abbastanza attorno a ciascuno dei suoi tre assi;
+     2. la bussola concorda col giroscopio in ogni posizione (senza giroscopio basta il punto 1).
      ================================================================= */
-  const CAL_DEG = 240, CAL_MIN = 25;           /* gradi richiesti per asse; sotto CAL_MIN gradi al secondo non si conta */
-  const cal = { done: false, on: false, acc: [0, 0, 0], prev: null, t: 0 };
+  const CAL_DEG = 720, CAL_MIN = 25;           /* gradi richiesti per asse; sotto CAL_MIN gradi al secondo non si conta */
+  const CAL_SEC = 6, CAL_N = 40, CAL_TOL = 6;   /* verifica: letture degli ultimi secondi, quante almeno, scarto accettato (±gradi) */
+  const cal = { done: false, on: false };
+  function resetCalib() {
+    Object.assign(cal, { done: false, acc: [0, 0, 0], prev: null, t: 0, l: [] });
+    $('#calFill').style.width = '0'; $('#calBar').setAttribute('aria-valuenow', 0); $('#calText').textContent = G.t('cal.text');
+  }
+  /* scarto tra bussola e giroscopio negli ultimi secondi: metà della fascia che contiene l'80% delle letture; null = letture
+     insufficienti. La bussola arriva un po' in ritardo sul giroscopio: il ritardo si stima dalle letture e si toglie */
+  function calScarto(t) {
+    while (cal.l.length && t - cal.l[0].t > CAL_SEC * 1000) cal.l.shift();
+    cal.l.push({ t, v: S.scarto, w: S.velZ });
+    const N = cal.l.length; if (N < CAL_N) return null;
+    const y = cal.l.map(x => wrap180(x.v - cal.l[0].v)), my = y.reduce((p, x) => p + x, 0) / N, mw = cal.l.reduce((p, x) => p + x.w, 0) / N;
+    let sxy = 0, sxx = 1e-6;
+    cal.l.forEach((x, i) => { sxy += (x.w - mw) * (y[i] - my); sxx += (x.w - mw) * (x.w - mw); });
+    const rit = clamp(sxy / sxx, -0.15, 0.15);              /* secondi */
+    const v = cal.l.map((x, i) => y[i] - rit * x.w).sort((p, q) => p - q);
+    return (v[Math.round((N - 1) * 0.9)] - v[Math.round((N - 1) * 0.1)]) / 2;
+  }
   function calibra() {
-    if (cal.done || (!cal.on && (!S.ok || $('#splash') || leaving))) return;
-    if (!cal.on) { cal.on = true; $('#calib').classList.add('on'); }
+    if (!cal.on && (!S.ok || $('#splash') || leaving)) return;
+    if (!cal.on) { resetCalib(); cal.on = true; $('#calib').classList.add('on'); }
     const now = { X: S.X, Y: S.Y, Z: S.Z }, t = S.stamp;
     if (cal.prev && t - cal.t < 40) return;
     if (cal.prev && t - cal.t < 500) {
@@ -1424,14 +1443,21 @@
         const g = Math.abs(Math.asin(clamp(v, -1, 1))) / DEG;
         if (g / (t - cal.t) * 1000 > CAL_MIN) cal.acc[i] = Math.min(CAL_DEG, cal.acc[i] + g);
       });
-      const f = (cal.acc[0] + cal.acc[1] + cal.acc[2]) / (3 * CAL_DEG);
-      $('#calFill').style.width = Math.round(f * 100) + '%'; $('#calBar').setAttribute('aria-valuenow', Math.round(f * 100));
-      if (f >= 1) { cal.done = true; $('#calText').textContent = G.t('cal.done'); setTimeout(endCalib, 900); }
+      const mov = (cal.acc[0] + cal.acc[1] + cal.acc[2]) / (3 * CAL_DEG), giro = S.scarto !== null, sc = giro ? calScarto(t) : null;
+      const ok = mov >= 1 && (!giro || (sc !== null && sc <= CAL_TOL));
+      const f = Math.round(ok ? 100 : mov * (giro ? 90 : 99));
+      $('#calFill').style.width = f + '%'; $('#calBar').setAttribute('aria-valuenow', f);
+      if (ok) {
+        cal.done = true;
+        $('#calText').textContent = giro ? G.t('cal.done', { v: G.num(Math.max(sc, 0.1), 1) }) : G.t('cal.moved');
+        const fine = cal.fine = {}; setTimeout(() => { if (cal.fine === fine) endCalib(); }, 2000);
+      } else if (mov >= 1 && sc !== null) $('#calText').textContent = G.t('cal.unstable');
     }
     cal.prev = now; cal.t = t;
   }
-  function endCalib() { cal.done = true; cal.on = false; $('#calib').classList.remove('on'); }
+  function endCalib() { cal.done = true; cal.fine = null; cal.on = false; $('#calib').classList.remove('on'); }
   $('#btnCalSkip').addEventListener('click', endCalib);
+  $('#btnRecal').addEventListener('click', () => { cal.fine = null; cal.done = false; });      /* la finestra si apre al fotogramma successivo */
 
   /* =================================================================
      CICLO DI DISEGNO (solo per la pagina visibile)
@@ -1488,6 +1514,7 @@
     $('#noteArea').textContent = G.t('setup.area', { mb: G.num(D.estimateMB(p.lat, p.lon), 0) });
     const dec = declination(p);
     $('#noteDecl').textContent = G.t('setup.decl', { v: (dec >= 0 ? '+' : '') + G.num(dec, 1) });
+    $('#btnRecal').disabled = !S.ok;
     $('#rngOffset').value = set.offset;
     $('#valOffset').textContent = signed(set.offset) + '°';
     $('#rngFov').value = set.fov;

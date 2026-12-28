@@ -237,7 +237,6 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .alignbar p { margin: 0; font-size: 14px; line-height: 1.4; }
 .alignbar .dlgbtns { display: none; }
 .alignbar.pronto .dlgbtns { display: flex; }
-.alignbar .btn:disabled { opacity: .4; }
 #page-camera.allinea .alignbar { display: block; }
 #page-camera.allinea .cammsg, #page-camera.allinea .shotbtn { display: none; }
 /* pulsante di scatto */
@@ -273,6 +272,7 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 }
 .btn.primary { background: var(--c); color: var(--bg); border-color: var(--c); font-weight: 600; }
 .btn:active { transform: scale(.97); }
+.btn:disabled { opacity: .4; }
 .btn.largo { display: block; width: 100%; margin-top: 0; }
 input[type=range] { -webkit-appearance: none; appearance: none; height: 28px; background: transparent; }
 input[type=range]::-webkit-slider-runnable-track { height: 4px; background: var(--line); border-radius: 2px; }
