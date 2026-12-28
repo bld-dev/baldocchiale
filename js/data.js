@@ -105,13 +105,6 @@ window.BALDOCCHIALE = window.BALDOCCHIALE || {};
   /* stima del terreno da scaricare per una zona nuova (circa 110 KB per tile) */
   function estimateMB(lat, lon) { return tileList(lat, lon).length * 0.11; }
 
-  /* Declinazione magnetica approssimata per l'Italia (2025-2027).
-     Errore stimato entro circa ±0,5°. Fuori dall'Italia restituisce null. */
-  function declinationItaly(lat, lon) {
-    if (lat < 35 || lat > 48 || lon < 5.5 || lon > 19.5) return null;
-    return 3.46 + 0.22 * (lon - 9);
-  }
-
   /* ---------- Cache IndexedDB ---------- */
   let dbP = null;
   function db() {
@@ -831,7 +824,7 @@ window.BALDOCCHIALE = window.BALDOCCHIALE || {};
 
   G.data = {
     DEG, AZ_STEP, AZ_N, EYE, MAXD, FETCH_R,
-    distance, bearing, merc, estimateMB, declinationItaly, zFor,
+    distance, bearing, merc, estimateMB, zFor,
     DEM, loadTerrain, loadPeaks, mainPeaks, computeHorizon, computeVisible,
     cacheUsage, enforceLimit, clearCache, parseEle,
     downloadPlace, unpinPlace, placeSize, exportPlace, importBld

@@ -63,10 +63,18 @@
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
   /* correzione dal nord magnetico al nord vero */
+  let decl = 0, declKey = '';
+  function declination(p) {      /* si ricalcola solo se la posizione cambia di circa 1 km */
+    const k = p.lat.toFixed(2) + ',' + p.lon.toFixed(2);
+    if (k !== declKey) {
+      const d = new Date(), y = d.getFullYear();
+      declKey = k; decl = G.declinazione(p.lat, p.lon, 0, y + (d - new Date(y, 0, 1)) / 31557600000);
+    }
+    return decl;
+  }
   function correction() {
     const p = curPos();
-    const dec = p ? D.declinationItaly(p.lat, p.lon) : null;
-    return (dec === null ? 0 : dec) + set.offset;
+    return (p ? declination(p) : 0) + set.offset;
   }
 
   /* =================================================================
@@ -1146,8 +1154,8 @@
     const cp = curPos();
     const p = cp || { lat: 45.7, lon: 10.8 };
     $('#noteArea').textContent = G.t('setup.area', { mb: G.num(D.estimateMB(p.lat, p.lon), 0) });
-    const dec = D.declinationItaly(p.lat, p.lon);
-    $('#noteDecl').textContent = dec === null ? G.t('setup.decl.out') : G.t('setup.decl', { v: (dec >= 0 ? '+' : '') + G.num(dec, 1) });
+    const dec = declination(p);
+    $('#noteDecl').textContent = G.t('setup.decl', { v: (dec >= 0 ? '+' : '') + G.num(dec, 1) });
     $('#rngOffset').value = set.offset;
     $('#valOffset').textContent = (set.offset >= 0 ? '+' : '') + G.num(set.offset, 1) + '°';
     $('#rngFov').value = set.fov;

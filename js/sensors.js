@@ -38,7 +38,11 @@ window.BALDOCCHIALE = window.BALDOCCHIALE || {};
   function cross(a, b) { return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; }
   function headingOf(v) { return (Math.atan2(v[0], v[1]) / DEG + 360) % 360; }
 
-  function feed(m) {
+  /* se i dati si fermano subito dopo una rotazione, si ripete l'ultimo finche' la direzione non ci arriva del tutto */
+  let tFine = 0;
+  function feed(m, volte) {
+    volte = volte || 0; clearTimeout(tFine);
+    if (volte < 12) tFine = setTimeout(() => feed(m, volte + 1), 40);
     /* smussamento a tempo (0,06 s): con dati fitti toglie il tremolio, con dati radi si va subito al valore nuovo.
        Con una percentuale fissa, se i dati si fermavano la bussola restava a metà strada */
     const now = performance.now(), k = S.ok ? 1 - Math.exp(-(now - S.stamp) / 60) : 1;
