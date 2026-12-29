@@ -461,12 +461,12 @@
     for (const p of placed) {
       ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(p.it.x, p.y + p.h); ctx.lineTo(p.it.x, p.it.y - 4); ctx.stroke();
-      ctx.fillStyle = 'rgba(12,34,56,' + alpha + ')';
+      ctx.fillStyle = 'rgba(6,18,31,' + alpha + ')';
       ctx.strokeStyle = p.it.peak === st.sel ? '#ffffff' : 'rgba(255,255,255,.25)';
       roundRect(ctx, p.x, p.y, p.w, p.h, 7); ctx.fill(); ctx.stroke();
       ctx.fillStyle = '#ffffff'; ctx.font = '600 12px system-ui, sans-serif'; ctx.textBaseline = 'top';
       ctx.fillText(p.it.l1, p.x + 7, p.y + 3);
-      ctx.fillStyle = '#c9e9ff'; ctx.font = '11px system-ui, sans-serif';
+      ctx.fillStyle = '#4db2ff'; ctx.font = '11px system-ui, sans-serif';
       ctx.fillText(p.it.l2, p.x + 7, p.y + 17);
       ctx.textBaseline = 'alphabetic';
     }
@@ -481,7 +481,7 @@
   const COS_A = Math.cos(ANG), SIN_A = Math.sin(ANG);
   /* colore del terreno: la luminosità cresce in proporzione ai km, dal blu scuro del terreno
      vicino al bianco della montagna più lontana che si vede nell'inquadratura */
-  const COL_NEAR = [14, 48, 72], COL_FAR = [58, 112, 148];
+  const COL_NEAR = [10, 36, 58], COL_FAR = [26, 74, 112];
   function landCol(t) {
     return 'rgb(' + COL_NEAR.map((v, k) => Math.round(v + (COL_FAR[k] - v) * t)).join(',') + ')';
   }
@@ -531,7 +531,7 @@
   function drawPano() {
     const { ctx, W, H } = fitCanvas(pano);
     const cielo = ctx.createLinearGradient(0, 0, 0, H * .62);
-    cielo.addColorStop(0, '#15466c'); cielo.addColorStop(1, '#3f7fa8');
+    cielo.addColorStop(0, '#0b2a4a'); cielo.addColorStop(1, '#1c5a8c');
     ctx.fillStyle = cielo; ctx.fillRect(0, 0, W, H);
     st.hits = []; st.dots = [];
     if (W < 10 || H < 10) return;
@@ -571,7 +571,7 @@
       const a0 = pts[0] * step, a1 = pts[pts.length - 2] * step;
       if (Math.abs(wrap180((a0 + a1) / 2 - c)) > half + Math.abs(a1 - a0) / 2 + 2) continue;
       const t = Math.min(1, Math.log(Math.max(rg.d, 500) / 500) / Math.log(D.MAXD / 500));
-      ctx.strokeStyle = 'rgba(6,24,40,' + (0.6 - 0.4 * t).toFixed(2) + ')';    /* blu scuro, più scuro del terreno vicino */
+      ctx.strokeStyle = 'rgba(0,4,10,' + (0.6 - 0.4 * t).toFixed(2) + ')';    /* blu scuro, più scuro del terreno vicino */
       ctx.beginPath();
       let pen = false, lastX = 0;
       for (let k = 0; k < pts.length; k += 2) {
@@ -583,7 +583,7 @@
       ctx.stroke();
     }
     /* 3. linea del cielo, interpolata */
-    ctx.strokeStyle = '#c9e9ff'; ctx.lineWidth = 1.4;
+    ctx.strokeStyle = '#4db2ff'; ctx.lineWidth = 1.4;
     ctx.beginPath();
     for (let x = 0; x <= W; x += 2) {
       const f = wrap360(c + (x - W / 2) / ppd) / step, i0 = Math.floor(f), tt = f - i0;
@@ -629,11 +629,11 @@
       ctx.font = '11px system-ui, sans-serif';
       const ele = G.num(Math.round(it.peak.ele)) + ' m';
       const w2 = ctx.measureText(ele).width;
-      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(18,58,87,.8)'; ctx.lineJoin = 'round';
+      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(6,18,31,.8)'; ctx.lineJoin = 'round';
       ctx.font = '600 13px system-ui, sans-serif';
-      ctx.strokeText(it.l1, 0, 0); ctx.fillStyle = it.peak === st.sel ? '#c9e9ff' : '#ffffff'; ctx.fillText(it.l1, 0, 0);
+      ctx.strokeText(it.l1, 0, 0); ctx.fillStyle = it.peak === st.sel ? '#4db2ff' : '#ffffff'; ctx.fillText(it.l1, 0, 0);
       ctx.font = '11px system-ui, sans-serif';
-      ctx.strokeText(ele, w1 + 5, 0); ctx.fillStyle = '#c9e9ff'; ctx.fillText(ele, w1 + 5, 0);
+      ctx.strokeText(ele, w1 + 5, 0); ctx.fillStyle = '#4db2ff'; ctx.fillText(ele, w1 + 5, 0);
       ctx.restore();
       st.hits.push({ rot: true, x: it.x + 3, y: yb, w: w1 + w2 + 8, peak: it.peak });
     }
@@ -643,7 +643,7 @@
     for (const p of pills) st.hits.push({ x: p.x, y: p.y, w: p.w, h: p.h, peak: p.it.peak });
     /* 4c. tutti i punti, toccabili */
     for (const it of inView) {
-      ctx.fillStyle = '#c9e9ff';
+      ctx.fillStyle = '#4db2ff';
       ctx.beginPath(); ctx.arc(it.x, it.y, 3, 0, Math.PI * 2); ctx.fill();
       if (it.peak === st.sel) {
         ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2;
@@ -663,7 +663,7 @@
 
   function drawScale(ctx, W, H, c, ppd) {
     const yb = H - 34;
-    ctx.fillStyle = '#17486b'; ctx.fillRect(0, yb, W, 34);
+    ctx.fillStyle = '#0b0d10'; ctx.fillRect(0, yb, W, 34);
     ctx.strokeStyle = 'rgba(255,255,255,.3)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, yb + 0.5); ctx.lineTo(W, yb + 0.5); ctx.stroke();
     const half = W / 2 / ppd;
     const stepDeg = ppd > 30 ? 1 : 5;
@@ -688,7 +688,7 @@
     ctx.font = '600 13px system-ui, sans-serif';
     const w = ctx.measureText(txt).width + 14;
     ctx.fillStyle = '#ffffff'; roundRect(ctx, W / 2 - w / 2, yb + 9, w, 20, 6); ctx.fill();
-    ctx.fillStyle = '#0c2238'; ctx.textBaseline = 'middle'; ctx.fillText(txt, W / 2, yb + 19.5);
+    ctx.fillStyle = '#00101f'; ctx.textBaseline = 'middle'; ctx.fillText(txt, W / 2, yb + 19.5);
     ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
   }
 
@@ -1179,7 +1179,7 @@
     const placed = placePills(ctx, items, W, topLimit, [], 6);
     drawPills(ctx, placed, 0.82);
     for (const it of items) {
-      ctx.fillStyle = '#c9e9ff'; ctx.beginPath(); ctx.arc(it.x, it.y, 3.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#4db2ff'; ctx.beginPath(); ctx.arc(it.x, it.y, 3.5, 0, Math.PI * 2); ctx.fill();
     }
     return { placed, items };
   }
@@ -1211,7 +1211,7 @@
     ctx.font = '800' + car; ctx.fillText('bald', x + w0, y);
     const w1 = w0 + ctx.measureText('bald').width;
     const r = size * 0.493, cx = x + w1 + size * 0.053 + r, cy = y - size * 0.3;
-    ctx.strokeStyle = '#8fd0ff'; ctx.lineWidth = size * 0.156;
+    ctx.strokeStyle = '#4db2ff'; ctx.lineWidth = size * 0.156;
     ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
     ctx.shadowBlur = 0;
     ctx.fillStyle = '#000000'; ctx.beginPath(); ctx.arc(cx, cy, r - ctx.lineWidth / 2, 0, Math.PI * 2); ctx.fill();
@@ -1224,7 +1224,7 @@
   function drawCamCompass(ctx, W, H, headTrue, f) {
     /* striscia della bussola in basso, bianca, come sotto il panorama */
     const hgt = 40, yb = H - hgt;
-    ctx.fillStyle = 'rgba(18,58,87,.78)'; ctx.fillRect(0, yb, W, hgt);
+    ctx.fillStyle = 'rgba(6,18,31,.78)'; ctx.fillRect(0, yb, W, hgt);
     const ppd = f * Math.tan(DEG);
     const half = W / 2 / ppd, stepDeg = ppd > 30 ? 1 : 5;
     ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.lineWidth = 1;
@@ -1240,7 +1240,7 @@
     ctx.font = '700 14px system-ui, sans-serif';
     const w = ctx.measureText(txt).width + 16;
     ctx.fillStyle = '#ffffff'; roundRect(ctx, W / 2 - w / 2, yb + 10, w, 22, 6); ctx.fill();
-    ctx.fillStyle = '#0c2238'; ctx.textBaseline = 'middle'; ctx.fillText(txt, W / 2, yb + 21.5);
+    ctx.fillStyle = '#00101f'; ctx.textBaseline = 'middle'; ctx.fillText(txt, W / 2, yb + 21.5);
     ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
   }
   async function takePhoto() {
@@ -1350,7 +1350,7 @@
     const it = { x: ax, y: ay - 10, l1: al.peak.name, l2: label2(al.peak), peak: al.peak };
     drawPills(ctx, placePills(ctx, [it], W, -100, [], 1), 0.82);
     /* mirino: anello aperto al centro, per vedere la cima */
-    for (const [c, w] of [['rgba(12,34,56,.8)', 5], ['#ffffff', 2]]) {
+    for (const [c, w] of [['rgba(6,18,31,.8)', 5], ['#ffffff', 2]]) {
       ctx.strokeStyle = c; ctx.lineWidth = w;
       ctx.beginPath(); ctx.arc(ax, ay, 11, 0, Math.PI * 2);
       for (const [a, b] of [[-1, 0], [1, 0], [0, 1]]) { ctx.moveTo(ax + a * 4, ay + b * 4); ctx.lineTo(ax + a * 17, ay + b * 17); }

@@ -174,7 +174,7 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .findlist .pk:last-child { border-bottom: 0; }
 .findlist .pk > div { min-width: 0; }
 .frec { position: absolute; top: max(39%, 382px); width: 24px; height: 96px; margin-top: -48px; z-index: 4; display: none; pointer-events: none; }
-.frec path { fill: rgba(12, 34, 56, .6); stroke: none; }
+.frec path { fill: rgba(6, 18, 31, .6); stroke: none; }
 .frec.on { display: block; }
 .frec.sx { left: 8px; } .frec.dx { right: 13px; }
 /* scheda dettagli vetta */
@@ -232,7 +232,7 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 /* allineamento: al posto del messaggio e dello scatto */
 .alignbar {
   position: absolute; left: 10px; right: 10px; bottom: 10px; z-index: 8; display: none; max-width: 480px; margin: 0 auto;
-  padding: 12px 14px; background: rgba(12, 34, 56, .9); border-radius: 14px;
+  padding: 12px 14px; background: rgba(16, 21, 27, .92); border-radius: 14px;
 }
 .alignbar p { margin: 0; font-size: 14px; line-height: 1.4; }
 .alignbar .dlgbtns { display: none; }
@@ -349,7 +349,7 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 0; bord
 #calib p { font-size: 14px; line-height: 1.4; }
 .caldis { width: 200px; height: 110px; max-width: 100%; }
 .caldis > path { stroke: rgba(255, 255, 255, .35); stroke-dasharray: 5 5; }
-.caldis rect { fill: var(--c); stroke: none; } .caldis g path { stroke: #0c2238; }
+.caldis rect { fill: var(--c); stroke: none; } .caldis g path { stroke: #00101f; }
 .calbar { height: 8px; margin: 12px 0 4px; border-radius: 99px; background: rgba(5, 20, 34, .4); overflow: hidden; }
 .calbar i { display: block; width: 0; height: 100%; border-radius: 99px; background: var(--c); transition: width .15s; }
 
@@ -389,18 +389,18 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 0; bord
 }
 
 /* ---------- Splash ---------- */
-#splash { position: fixed; inset: 0; z-index: 1000; background: #15466c; }
+#splash { position: fixed; inset: 0; z-index: 1000; background: #0b2a4a; }
 #splash.via { display: none; }
 #splash .sp { position: absolute; inset: 0; overflow: hidden; opacity: 0; display: flex; align-items: center; justify-content: center;
-  background: linear-gradient(180deg, #15466c, #3a7aa3 62%, #1b4c6e); container-type: size; }
+  background: linear-gradient(180deg, #0b2a4a, #06121f 62%, #000); container-type: size; }
 /* .scena = riquadro 9:16 al centro: largo quanto lo schermo, oppure alto quanto lo schermo se questo è largo. --u = 1/100 della larghezza */
 #splash .scena { --u: min(1cqw, .5625cqh); position: relative; flex: none; width: calc(var(--u) * 100); height: calc(var(--u) * 177.778); pointer-events: none; }
 #splash .sp-titolo { position: absolute; left: 0; right: 0; top: calc(var(--u) * 22); display: flex; justify-content: center; }
 #splash .sp-titolo svg { width: calc(var(--u) * 78); height: auto; overflow: visible; }
 #splash .sp-disegno { position: absolute; left: 0; width: 100%; top: calc(var(--u) * 64); height: calc(var(--u) * 86); overflow: visible; }
 #splash .sp-carica { position: absolute; left: 18%; width: 64%; top: calc(var(--u) * 160); height: calc(var(--u) * 3.3); box-sizing: border-box; padding: calc(var(--u) * .55);
-  border: calc(var(--u) * .3) solid rgba(255, 255, 255, .35); border-radius: 99px; background: rgba(5, 20, 34, .3); }
-#splash .sp-carica i { display: block; height: 100%; width: 0; border-radius: 99px; background: linear-gradient(90deg, #8fd0ff, #ffffff); }
+  border: calc(var(--u) * .3) solid rgba(77, 178, 255, .45); border-radius: 99px; background: rgba(5, 20, 34, .3); }
+#splash .sp-carica i { display: block; height: 100%; width: 0; border-radius: 99px; background: linear-gradient(90deg, #1f7fd0, #4db2ff); }
 #splash .sp-firma { position: absolute; left: 0; right: 0; top: min(calc(var(--u) * 168.8), calc(50cqh + var(--u) * 76.4)); text-align: center; color: #fff;
   font: 500 calc(var(--u) * 2.9)/1.2 system-ui, -apple-system, Roboto, sans-serif; }
 #splash .sp-firma div + div { margin-top: calc(var(--u) * 3.9); }

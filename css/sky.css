@@ -1,17 +1,17 @@
-/* sky.css - tema Sky del baldOcchiale: colori del cielo, titolo a due colori, riquadri di vetro. Sempre scuro.
+/* sky.css - tema Night del baldOcchiale: nero e blu, lo stesso di bald brush e bald sensors; titolo a due colori. Fisso, sempre scuro.
    Si carica per ultimo (dopo css/baldocchiale.css e css/manuale.css) e cambia solo l'aspetto.
    I colori del panorama disegnato sono in js/baldocchiale.js (COLORI). */
 
 /* ---------------- IMPOSTAZIONI ---------------- */
 :root {
-  --sky-alto: #15466c;      /* cielo in alto: uguale a theme-color (barra del telefono) */
-  --sky-basso: #1b4c6e; --sky-fondo: #123a57;
-  --sky-nome: #8fd0ff;      /* seconda parte del titolo */
-  --sky-su: #0c2238;        /* scritte sui pulsanti pieni */
-  --sky-barra: #1d5074; --sky-finestra: #1f5478;
-  --c: #c9e9ff; --c-dim: rgba(255, 255, 255, .22);
-  --bg: #15466c; --panel: rgba(255, 255, 255, .09); --panel2: rgba(255, 255, 255, .13); --line: rgba(255, 255, 255, .17);
-  --txt: #ffffff; --muted: #d5e8f6; --danger: #ffb0a8;
+  --sky-alto: #0b2a4a;      /* sfondo in alto: uguale a theme-color (barra del telefono) */
+  --sky-basso: #06121f; --sky-fondo: #000000;
+  --sky-nome: #4db2ff;      /* seconda parte del titolo */
+  --sky-su: #00101f;        /* scritte sui pulsanti pieni */
+  --sky-barra: #0b0d10; --sky-finestra: #10151b;
+  --c: #4db2ff; --c-dim: rgba(77, 178, 255, .3);
+  --bg: #0b2a4a; --panel: rgba(77, 178, 255, .09); --panel2: #1a2028; --line: rgba(77, 178, 255, .2);
+  --txt: #ffffff; --muted: #a9b8c6; --danger: #ffb0a8;
   --top-h: 66px;
 }
 
@@ -33,24 +33,24 @@ body { background: none; }
 .box, .fav { border-radius: 26px; padding: 16px; } .box h2, .cardsum h2, .sheethead h2, .subh { color: var(--txt); }
 .btn, .seg button { border: 0; border-radius: 16px; padding-top: 11px; padding-bottom: 11px; color: var(--txt); }
 .btn.primary, .seg button.on { background: var(--c); color: var(--sky-su); }
-.inp { border-color: transparent; border-radius: 14px; background: rgba(5, 20, 34, .3); }
+.inp { border-color: transparent; border-radius: 14px; background: rgba(0, 0, 0, .55); }
 .man .box h2 { border-color: var(--line); } .man .testo, .punti li, .comando p, .passi li { color: var(--muted); } .passi i { color: var(--sky-su); }
-input[type=range]::-webkit-slider-runnable-track { background: rgba(255, 255, 255, .28); } input[type=range]::-moz-range-track { background: rgba(255, 255, 255, .28); }
+input[type=range]::-webkit-slider-runnable-track { background: #2a333d; } input[type=range]::-moz-range-track { background: #2a333d; }
 input[type=range]::-webkit-slider-thumb { box-shadow: none; }
 
 /* schede */
-#tabbar { background: var(--sky-barra); } .tab { color: #a9c6da; } .tab.active { font-weight: 600; } .tab.active svg { filter: none; }
+#tabbar { background: var(--sky-barra); } .tab { color: #8d9cab; } .tab.active { font-weight: 600; } .tab.active svg { filter: none; }
 
 /* comandi sopra il panorama e la fotocamera */
 .statusline { text-shadow: none; }
-.followbtn, .findbtn, .zoombox, .elevbox { border: 0; background: rgba(48, 100, 135, .82); color: var(--txt); } .followbtn.on, .findbtn.on { background: var(--c); color: var(--sky-su); box-shadow: none; }
+.followbtn, .findbtn, .zoombox, .elevbox { border: 0; background: rgba(16, 21, 27, .85); color: var(--txt); } .followbtn.on, .findbtn.on { background: var(--c); color: var(--sky-su); box-shadow: none; }
 .zbtn, .ebtn { color: var(--txt); }
-.elevpill, .camhud, .cammsg { background: rgba(12, 34, 56, .84); }
+.elevpill, .camhud, .cammsg { background: rgba(16, 21, 27, .85); }
 #progressBar { box-shadow: none; } .shotbtn span { box-shadow: none; }
 
 /* scheda della vetta, finestre, pannelli a tutto schermo: fondo pieno */
-.findbox { background: var(--sky-finestra); box-shadow: 0 18px 50px rgba(5, 20, 34, .5); }
-.card, .dlgbox { background: var(--sky-finestra) !important; border-color: var(--line) !important; box-shadow: 0 18px 50px rgba(5, 20, 34, .5); } .card { border-radius: 26px 26px 0 0; } .dlgbox { border-radius: 26px !important; }
+.findbox { background: var(--sky-finestra); box-shadow: 0 18px 50px rgba(0, 0, 0, .8); }
+.card, .dlgbox { background: var(--sky-finestra) !important; border-color: var(--line) !important; box-shadow: 0 18px 50px rgba(0, 0, 0, .8); } .card { border-radius: 26px 26px 0 0; } .dlgbox { border-radius: 26px !important; }
 /* finestra "Vuoi chiudere ...?": uguale in tutte le baldo apps, i colori sono scritti qui e non cambiano col tema */
 .dialog.chiudi { background: rgba(0, 0, 0, .6); z-index: 1001; }      /* sopra allo splash */
 .dialog.chiudi .dlgbox { width: min(86vw, 340px); padding: 22px 20px 18px; color: #f2f5f7; background: #1c262f !important; border: 1px solid #87cefa !important; border-radius: 18px !important; box-shadow: 0 12px 40px rgba(0, 0, 0, .5); }
