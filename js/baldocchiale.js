@@ -874,7 +874,7 @@
     const v = window.visualViewport, b = $('#findBox');
     if (!find.open || !v) return;
     const room = v.offsetTop + v.height - b.getBoundingClientRect().top - 8;
-    b.style.maxHeight = Math.max(120, Math.min(room, b.parentNode.clientHeight - 50)) + 'px';
+    b.style.maxHeight = Math.max(120, Math.min(room, b.parentNode.clientHeight - b.offsetTop - 42)) + 'px';
   }
   if (window.visualViewport) window.visualViewport.addEventListener('resize', fitFind);
   let passoFind = null;
@@ -1518,6 +1518,12 @@
     if (st.res) setStatus(G.t('st.ready', { n: st.res.visible.length })); else renderStatus();
     refreshSetup(); requestDraw();
   }));
+  /* i controlli del Panorama partono sotto la scritta in alto, su quante righe è */
+  new ResizeObserver(() => {
+    const s = $('#statusPano');
+    if (s.offsetHeight) $('.panowrap').style.setProperty('--ctl-top', s.offsetTop + s.offsetHeight + 8 + 'px');
+    fitFind();
+  }).observe($('#statusPano'));
   /* lato dei controlli del Panorama */
   function renderLato() { $('.panowrap').classList.toggle('a-sx', set.lato === 'sx'); }
   document.querySelectorAll('#segLato button').forEach(b => b.addEventListener('click', () => { set.lato = b.dataset.v; save(); renderLato(); refreshSetup(); }));

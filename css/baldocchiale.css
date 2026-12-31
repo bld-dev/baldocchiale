@@ -114,13 +114,13 @@ body.in-setup .setup { padding-bottom: calc(20px + env(safe-area-inset-bottom));
 
 /* ---------- Panorama ---------- */
 .statusline {
-  position: absolute; left: 10px; top: 8px; right: var(--ctl-w); z-index: 4; pointer-events: none;
+  position: absolute; left: 10px; top: 8px; right: 10px; z-index: 4; min-height: 16px; pointer-events: none;
   font-size: 12px; color: var(--muted); line-height: 16px; text-shadow: 0 0 4px var(--bg), 0 0 8px var(--bg);
 }
 .statusline .prev { pointer-events: auto; }
 .statusline b { color: var(--c); font-weight: 600; }
 .statusline .err { color: var(--danger); }
-.panowrap { --ctl-w: 64px; position: relative; flex: 1 1 auto; touch-action: none; overflow: hidden; }
+.panowrap { --ctl-w: 64px; --ctl-top: 32px; position: relative; flex: 1 1 auto; touch-action: none; overflow: hidden; }
 #pano { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .followbtn {
   width: 44px; height: 44px; margin-top: 7px; padding: 0; border-radius: 50%;
@@ -155,7 +155,8 @@ body.in-setup .setup { padding-bottom: calc(20px + env(safe-area-inset-bottom));
 }
 .elevpill.on { display: block; }
 /* gruppi di controlli con l'etichetta sotto (come "Bussola") */
-.comandi { position: absolute; right: 4px; top: 10px; z-index: 5; display: flex; flex-direction: column; pointer-events: none; }
+/* --ctl-top: subito sotto la scritta in alto, anche quando va su più righe (js/baldocchiale.js) */
+.comandi { position: absolute; right: 4px; top: var(--ctl-top); z-index: 5; display: flex; flex-direction: column; pointer-events: none; }
 .ctlgrp { width: 56px; display: flex; flex-direction: column; align-items: center; gap: 3px; }
 .ctlgrp > * { flex: none; pointer-events: auto; }
 .ctlgrp > .ctllabel, .ctlgrp > .modelabel { pointer-events: none; }
@@ -163,7 +164,6 @@ body.in-setup .setup { padding-bottom: calc(20px + env(safe-area-inset-bottom));
 .comandi > .ctlgrp:first-child > :first-child { margin-top: 0; }
 /* controlli a sinistra */
 .panowrap.a-sx .comandi { right: auto; left: 4px; }
-.panowrap.a-sx .statusline { left: var(--ctl-w); right: 10px; }
 .panowrap.a-sx .findbox { left: var(--ctl-w); right: 10px; }
 .ctllabel { font-size: 10px; color: var(--muted); text-align: center; white-space: nowrap; pointer-events: none; }
 .elevpill b { display: block; font-size: 13px; color: var(--txt); font-weight: 600; }
@@ -175,8 +175,8 @@ body.in-setup .setup { padding-bottom: calc(20px + env(safe-area-inset-bottom));
 .findbtn { font-size: 14px; font-weight: 700; }
 .ctllabel.due { width: 56px; white-space: normal; line-height: 1.15; }
 .findbox {
-  position: absolute; left: 10px; right: var(--ctl-w); top: 8px; z-index: 8; display: none; flex-direction: column;
-  max-height: calc(100% - 50px); padding: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 18px;
+  position: absolute; left: 10px; right: var(--ctl-w); top: var(--ctl-top); z-index: 8; display: none; flex-direction: column;
+  max-height: calc(100% - var(--ctl-top) - 42px); padding: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 18px;
 }
 .findbox.on { display: flex; }
 .findbox .inp { flex: none; font-size: 16px; }      /* sotto i 16px iPhone ingrandisce la pagina */
@@ -445,7 +445,7 @@ body.fade-out { animation: fade-out var(--fade-out) ease both; }
 
 /* schermo molto basso: comandi del Panorama più compatti, così ci stanno tutti */
 @media (orientation: landscape) and (max-height: 380px) {
-  .comandi { top: 6px; } .ctlgrp { gap: 1px; } .zbtn { height: 36px; }
+  .ctlgrp { gap: 1px; } .zbtn { height: 34px; }
   #calib .caldis { height: 70px; }
 }
 
@@ -455,12 +455,12 @@ body.fade-out { animation: fade-out var(--fade-out) ease both; }
 }
 
 /* telefono corto in verticale: comandi più compatti, così la colonna ci sta tutta */
-@media (orientation: portrait) and (max-height: 700px) {
-  .comandi { top: 6px; } .ctlgrp { gap: 1px; } .zoombox, .elevbox, .findbtn, .followbtn { margin-top: 4px; }
+@media (orientation: portrait) and (max-height: 720px) {
+  .ctlgrp { gap: 1px; } .zoombox, .elevbox, .findbtn, .followbtn { margin-top: 4px; }
   .zbtn, .ebtn { height: 34px; }
 }
 /* ancora più corto: due colonne affiancate, come in orizzontale */
-@media (orientation: portrait) and (max-height: 590px) {
+@media (orientation: portrait) and (max-height: 630px) {
   .panowrap { --ctl-w: 122px; }
   .comandi { flex-direction: row; gap: 2px; }
   .comandi > .ctlgrp > :first-child { margin-top: 0; }
