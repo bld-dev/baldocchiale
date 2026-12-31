@@ -9,21 +9,22 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="il baldOcchiale">
 <title>il baldOcchiale</title>
-<link rel="manifest" href="manifest.webmanifest?v=1.01.038">
-<link rel="icon" type="image/svg+xml" href="img/icon.svg?v=1.01.038">
-<link rel="apple-touch-icon" href="img/icon-192.png?v=1.01.038">
-<link rel="stylesheet" href="css/baldocchiale.css?v=1.01.038">
-<link rel="stylesheet" href="css/sky.css?v=1.01.038">
+<link rel="manifest" href="manifest.webmanifest?v=1.01.039">
+<link rel="icon" type="image/svg+xml" href="img/icon.svg?v=1.01.039">
+<link rel="apple-touch-icon" href="img/icon-180.png?v=1.01.039">
+<link rel="stylesheet" href="css/baldocchiale.css?v=1.01.039">
+<link rel="stylesheet" href="css/sky.css?v=1.01.039">
+<script src="js/config.js?v=1.01.039"></script>
+<script src="js/comune.js?v=1.01.039"></script>
 </head>
 <body>
 
 <!-- index.html - il baldOcchiale: splash, Panorama, Fotocamera, Preferiti, Setup, dettagli di una vetta, tutto in una pagina.
-     Script: js/config.js (versione), js/splash.js, js/i18n.js (testi in italiano e inglese), js/data.js (terreno, vette, calcoli), js/declinazione.js (nord magnetico e geografico),
+     Script: js/config.js (versione), js/comune.js (ricarica, tocco), js/chiusura.js (indietro e chiusura), js/splash.js, js/i18n.js (testi in italiano e inglese), js/data.js (terreno, vette, calcoli), js/declinazione.js (nord magnetico e geografico),
      js/sensors.js (posizione e bussola), js/baldocchiale.js (schede, disegno, Setup). I nomi delle vette sono in data/. -->
 
-<!-- ===== Splash: a tutto schermo, non si salta col tocco. Entra in 1 s, la barra si riempie in 5 s, esce in 1 s
-     (tempi in js/splash.js). Titolo e disegno sono già disegnati qui, senza immagini da scaricare.
-     Intanto, sotto, l'app parte e comincia a scaricare i dati. ===== -->
+<!-- ===== Splash: a tutto schermo. Titolo e disegno sono già disegnati qui, senza immagini da scaricare.
+     Intanto, sotto, l'app parte e comincia a scaricare i dati. Alla ricarica si toglie subito. ===== -->
 <div id="splash" aria-hidden="true">
   <div class="sp" id="sp">
     <div class="scena">
@@ -44,12 +45,13 @@
     </div>
   </div>
 </div>
+<script>if (ricaricata()) document.getElementById('splash').remove();</script>
 <div id="app">
 
   <!-- ===== Intestazione (verticale): titolo a sinistra, Setup a destra ===== -->
   <header id="topbar">
     <div class="title" aria-label="il baldOcchiale"><span class="t-il">il </span><span class="t-bald">bald</span><span class="lens" aria-hidden="true"><svg viewBox="0 0 24 24"><defs><filter id="lensGlowA" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="3.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><circle class="ring" cx="12" cy="12" r="9" filter="url(#lensGlowA)"/><circle class="inner" cx="12" cy="12" r="7"/><path class="shine" d="M7.4 10a5.4 5.4 0 0 1 4.4-3.4"/></svg></span><span class="t-name">cchiale</span></div>
-    <button id="btnSetup" class="tondino" aria-label="Setup">
+    <button class="tondino" data-setup aria-label="Setup">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M10.38 4.98 L10.50 2.52 L13.50 2.52 L13.62 4.98 L15.82 5.89 L17.64 4.23 L19.77 6.36 L18.11 8.18 L19.02 10.38 L21.48 10.50 L21.48 13.50 L19.02 13.62 L18.11 15.82 L19.77 17.64 L17.64 19.77 L15.82 18.11 L13.62 19.02 L13.50 21.48 L10.50 21.48 L10.38 19.02 L8.18 18.11 L6.36 19.77 L4.23 17.64 L5.89 15.82 L4.98 13.62 L2.52 13.50 L2.52 10.50 L4.98 10.38 L5.89 8.18 L4.23 6.36 L6.36 4.23 L8.18 5.89 Z"/></svg>
     </button>
   </header>
@@ -138,12 +140,10 @@
     <section class="page scroll" id="page-setup">
       <div class="setup">
 
-        <div class="box">
-          <h2 data-i18n="setup.lang"></h2>
-          <div class="seg" id="segLang">
-            <button data-v="it">Italiano</button>
-            <button data-v="en">English</button>
-          </div>
+        <div class="box" id="boxInstall">
+          <h2 data-i18n="setup.install"></h2>
+          <button class="btn primary largo" id="btnInstall" data-i18n="setup.install.btn"></button>
+          <p class="note" id="noteInstall"></p>
         </div>
 
         <div class="box">
@@ -197,29 +197,26 @@
         </div>
 
         <div class="box">
-          <h2 data-i18n="setup.install"></h2>
-          <button class="btn primary" id="btnInstall" data-i18n="setup.install.btn"></button>
-          <p class="note" id="noteInstall"></p>
-        </div>
-
-        <div class="box">
-          <h2 data-i18n="setup.sources"></h2>
-          <p class="note">Vette / peaks: © OpenStreetMap contributors, ODbL 1.0 — openstreetmap.org/copyright. Interrogazione tramite Overpass API.</p>
-          <p class="note">Terreno / terrain: Terrain Tiles (Mapzen, AWS Open Data) — fonti: SRTM, GMTED2010, ETOPO1, EU-DEM (prodotto con dati Copernicus), 3DEP/NED, ArcticDEM e altre.</p>
-          <p class="note">Mappa / map: © OpenStreetMap contributors, libreria Leaflet.</p>
-          <p class="note">Foto / photos: Wikimedia Commons, tramite Wikidata. Autore e licenza sono indicati sotto ogni foto.</p>
-        </div>
-
-        <div class="box">
-          <h2 data-i18n="setup.version"></h2>
-          <p class="note" id="noteVersione"></p>
-          <p class="note" data-i18n="setup.credits"></p>
+          <h2 data-i18n="setup.lang"></h2>
+          <div class="seg" id="segLang">
+            <button data-v="en" lang="en">English</button>
+            <button data-v="it" lang="it">Italiano</button>
+          </div>
         </div>
 
         <!-- stesso testo di privacy.html nella radice del sito: se cambia uno, va cambiato anche l'altro -->
         <div class="box">
           <h2 data-i18n="setup.warn"></h2>
           <p class="note" data-i18n="setup.warn.text"></p>
+        </div>
+
+        <div class="box">
+          <h2 data-i18n="setup.version"></h2>
+          <p class="testo"><b>il baldOcchiale</b> <span data-versione></span><br><span data-i18n="cred.da"></span> <b>baldofabioscotti</b></p>
+          <p class="testo" data-i18n="cred.vette"></p>
+          <p class="testo" data-i18n="cred.terreno"></p>
+          <p class="testo" data-i18n="cred.mappa"></p>
+          <p class="testo" data-i18n="cred.foto"></p>
         </div>
 
       </div>
@@ -229,6 +226,7 @@
   <!-- ===== Barra delle schede (in orizzontale diventa laterale) ===== -->
   <nav id="tabbar">
     <div class="title stacked" aria-label="il baldOcchiale"><span class="t-bald"><span class="t-il">il </span>bald</span><span class="row2"><span class="lens" aria-hidden="true"><svg viewBox="0 0 24 24"><defs><filter id="lensGlowB" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="3.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><circle class="ring" cx="12" cy="12" r="9" filter="url(#lensGlowB)"/><circle class="inner" cx="12" cy="12" r="7"/><path class="shine" d="M7.4 10a5.4 5.4 0 0 1 4.4-3.4"/></svg></span><span class="t-name">cchiale</span></span></div>
+    <div class="schede">
     <button class="tab" data-page="panorama">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 19l6-9 4 5 3-4 7 8z"/><path d="M2 21h20"/></svg>
       <span data-i18n="tab.panorama"></span>
@@ -241,9 +239,9 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>
       <span data-i18n="tab.fav"></span>
     </button>
-    <button class="tab setup-side" data-page="setup" aria-label="Setup">
+    </div>
+    <button class="tondino setup-side" data-setup aria-label="Setup">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M10.38 4.98 L10.50 2.52 L13.50 2.52 L13.62 4.98 L15.82 5.89 L17.64 4.23 L19.77 6.36 L18.11 8.18 L19.02 10.38 L21.48 10.50 L21.48 13.50 L19.02 13.62 L18.11 15.82 L19.77 17.64 L17.64 19.77 L15.82 18.11 L13.62 19.02 L13.50 21.48 L10.50 21.48 L10.38 19.02 L8.18 18.11 L6.36 19.77 L4.23 17.64 L5.89 15.82 L4.98 13.62 L2.52 13.50 L2.52 10.50 L4.98 10.38 L5.89 8.18 L4.23 6.36 L6.36 4.23 L8.18 5.89 Z"/></svg>
-      <span>Setup</span>
     </button>
   </nav>
 
@@ -318,7 +316,7 @@
   </div>
 </div>
 
-<!-- ===== Avvisi (chiusura, conferme): fuori dal contenitore, per stare anche sopra allo splash ===== -->
+<!-- ===== Conferme (per esempio l'eliminazione di un luogo). La finestra di chiusura la crea js/chiusura.js ===== -->
 <div id="dialog" class="dialog">
   <div class="dlgbox">
     <p id="dlgText"></p>
@@ -329,12 +327,12 @@
   </div>
 </div>
 
-<script src="js/config.js?v=1.01.038"></script>
-<script src="js/splash.js?v=1.01.038"></script>
-<script src="js/i18n.js?v=1.01.038"></script>
-<script src="js/data.js?v=1.01.038"></script>
-<script src="js/declinazione.js?v=1.01.038"></script>
-<script src="js/sensors.js?v=1.01.038"></script>
-<script src="js/baldocchiale.js?v=1.01.038"></script>
+<script src="js/chiusura.js?v=1.01.039"></script>
+<script src="js/splash.js?v=1.01.039"></script>
+<script src="js/i18n.js?v=1.01.039"></script>
+<script src="js/data.js?v=1.01.039"></script>
+<script src="js/declinazione.js?v=1.01.039"></script>
+<script src="js/sensors.js?v=1.01.039"></script>
+<script src="js/baldocchiale.js?v=1.01.039"></script>
 </body>
 </html>

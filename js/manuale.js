@@ -21,7 +21,10 @@
         d.getElementById('s' + b.dataset.n).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     }); });
     /* aperto dal Setup dell'app (riquadro a tutto schermo): il titolo lo chiude e l'app resta com'era */
-    if (window.parent !== window) d.querySelector('.testata').addEventListener('click', function (e) {
-        if (e.target.closest('a')) { e.preventDefault(); window.parent.history.back(); }
-    });
+    if (window.parent !== window) {
+        var chiudi = function () { window.parent.App.chiudiTutorial(); };
+        d.querySelector('.testata').addEventListener('click', function (e) { if (e.target.closest('a')) { e.preventDefault(); chiudi(); } });
+        /* Android: dopo un tocco qui dentro il comando indietro arriva a questa pagina, non all'app che la contiene */
+        if (/Android/i.test(navigator.userAgent) && window.CloseWatcher) try { new CloseWatcher().onclose = chiudi; } catch (e) { }
+    }
 })(document);

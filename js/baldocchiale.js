@@ -48,7 +48,7 @@
     sel: null,              /* vetta della scheda dettagli */
     hits: [], dots: [], camRects: [], camDots: [],
     camStream: null,
-    installEvt: null,
+    installEvt: null, installed: false,
     preview: null,          /* luogo preferito visto in anteprima, al posto del GPS */
     noCompass: false
   };
@@ -89,110 +89,86 @@
   }
 
   /* =================================================================
-     NAVIGAZIONE: schede come pagine, "indietro" torna alla precedente,
-     l'ultimo "indietro" chiede conferma e torna alla pagina da cui si era
-     arrivati; se non ce n'è una (app installata, indirizzo scritto a mano,
-     scheda nuova) chiude l'app.
+     NAVIGAZIONE: le schede cambiano in dissolvenza e non entrano nella cronologia.
+     Tutto ciò che si apre (Setup, Tutorial, dettagli, ricerca, finestre) è un "passo": "indietro" chiude l'ultimo.
+     Senza niente di aperto chiede "Vuoi chiudere il baldOcchiale?" (js/chiusura.js).
      ================================================================= */
+  const SCHEDE = ['panorama', 'camera', 'fav'];
+  st.tab = SCHEDE[schedaIniziale(SCHEDE.length)];             /* scheda scelta; st.page = pagina visibile, può essere anche "setup" */
+  App.t = s => ({
+    'Vuoi chiudere il baldOcchiale?': G.t('dlg.close'), 'Annulla': G.t('dlg.annulla'), 'Chiudi': G.t('dlg.chiudi'),
+    'Premi ancora Indietro per uscire': G.t('dlg.again')
+  })[s] || s;
   function showPage(name) {
     const prev = st.page;
     endAlign();
     if (name !== 'panorama') closeFind();
+    if (name !== 'panorama' && name !== 'camera') closeCard();
     st.page = name;
     document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === 'page-' + name));
-    document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.page === name));
-    $('#btnSetup').classList.toggle('on', name === 'setup');
+    if (name !== 'panorama' && name !== 'camera') $('#page-' + name).scrollTop = 0;      /* si parte dall'alto */
     if (name === 'camera') startCamera(); else stopCamera();
     if (name === 'setup') refreshSetup();
     if (name === 'fav') renderFav();
-    if (name !== 'panorama' && name !== 'camera') closeCard();
     if ((prev === 'camera') !== (name === 'camera')) pipeline();   /* la Fotocamera usa sempre l'elevazione 0 */
     updateGate();
     requestDraw();
   }
-  function go(name) {
-    if (name === st.page) return;
-    history.pushState({ bc: name }, '');
-    showPage(name);
+  /* evidenziazione della scheda scelta nella barra */
+  function accendi() {
+    const i = SCHEDE.indexOf(st.tab);
+    $('.schede').style.setProperty('--i', i);
+    document.querySelectorAll('.tab').forEach((t, k) => t.classList.toggle('active', k === i));
   }
-  window.addEventListener('popstate', e => {
-    if (leaving) return;
-    if ($('#tutorial').classList.contains('on')) { closeTutorial(); return; }
-    if ($('#addPlace').classList.contains('on')) {
-      if (favBusy) { history.pushState({ bc: st.page }, ''); return; }   /* durante il download resta aperto */
-      closeAdd(); return;
-    }
-    if (cal.on) { endCalib(); history.pushState({ bc: st.page }, ''); return; }
-    if (al) { endAlign(); history.pushState({ bc: st.page }, ''); return; }
-    if (find.open) { closeFind(); history.pushState({ bc: st.page }, ''); return; }
-    if ($('#card').classList.contains('on')) { closeCard(); history.pushState({ bc: st.page }, ''); return; }
-    if (e.state && e.state.bc) { showPage(e.state.bc); return; }
-    history.pushState({ bc: st.page }, '');
-    askClose();
-  });
-  let dlgYes = null;
-  /* chiudi = true: finestra "Vuoi chiudere ...?", col nome in grassetto e i pulsanti Annulla e Chiudi */
-  function askConfirm(text, onYes, chiudi) {
-    dlgYes = onYes;
-    if (chiudi) $('#dlgText').innerHTML = text; else $('#dlgText').textContent = text;
-    $('#dlgNo').textContent = G.t(chiudi ? 'dlg.annulla' : 'dlg.no');
-    $('#dlgYes').textContent = G.t(chiudi ? 'dlg.chiudi' : 'dlg.yes');
-    $('#dialog').classList.toggle('chiudi', !!chiudi);
-    $('#dialog').classList.add('on');
+  const calmo = matchMedia('(prefers-reduced-motion: reduce)');
+  let cambio = null, luce = null;
+  /* cambia scheda: dissolvenza in uscita, poi in entrata; a dissolvenza finita si sposta l'evidenziazione */
+  function vai(name) {
+    if (name === st.tab) return;
+    const attesa = calmo.matches ? 0 : 250;
+    st.tab = name; ricordaScheda(SCHEDE.indexOf(name));
+    endAlign(); closeFind();
+    if (name === 'fav') closeCard();
+    clearTimeout(cambio); clearTimeout(luce);
+    document.body.classList.add('cambia');
+    cambio = setTimeout(() => {
+      showPage(name);
+      document.body.classList.remove('cambia');
+      luce = setTimeout(accendi, attesa);
+    }, attesa);
   }
-  const APP_DIR = new URL('./', location.href).href;         /* cartella dell'app */
-  let leaving = false;                                        /* true: il prossimo "indietro" esce senza chiedere */
-  /* quanti passi indietro nella cronologia per tornare alla pagina di provenienza; 0 = non c'è.
-     L'app aggiunge due voci sue all'avvio (in fondo al file) */
-  function stepsBack() {
-    const n = window.navigation;
-    if (!n || !n.entries || !n.currentEntry) return history.length > 2 ? 2 : 0;
-    const l = n.entries(), here = n.currentEntry.index;
-    let i = here;
-    while (i > 0 && String(l[i - 1].url || '').startsWith(APP_DIR)) i--;      /* i = prima voce dell'app */
-    /* l'elenco ha solo le pagine di questo sito: se ce ne sono altre, history.length è più grande */
-    return i > 0 || history.length > l.length ? here - i + 1 : 0;
-  }
-  function closeApp() {
-    const steps = stepsBack();
-    stopCamera();
-    if (!steps) { closeWindow(); return; }
-    const spare = setTimeout(closeWindow, 5000);               /* ancora qui: dietro non c'era niente */
-    window.addEventListener('pagehide', () => clearTimeout(spare), { once: true });
-    history.go(-steps);
-  }
-  /* chiude l'app o la scheda; se il browser non lo permette a uno script, la chiude l'indietro successivo */
-  function closeWindow() {
-    window.close();
-    setTimeout(() => {
-      const m = document.createElement('div');
-      m.className = 'esci-ancora'; m.setAttribute('role', 'status'); m.textContent = G.t('dlg.again');
-      document.body.appendChild(m);
-      leaving = true;
-      const passo = history.state && history.state.bc ? -1 : 0;
-      if (passo) history.go(passo);                            /* resta solo la prima voce: indietro esce */
-      setTimeout(() => {
-        m.remove(); leaving = false;
-        history.pushState({ bc: st.page }, '');
-        if (st.page === 'camera') startCamera();
-      }, 4000);
-    }, 300);
-  }
-  function askClose() { askConfirm(G.t('dlg.close'), closeApp, true); }
-  $('#dlgNo').addEventListener('click', () => { $('#dialog').classList.remove('on'); dlgYes = null; });
-  $('#dlgYes').addEventListener('click', () => { $('#dialog').classList.remove('on'); const f = dlgYes; dlgYes = null; if (f) f(); });
+  document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => vai(t.dataset.page)));
 
-  document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => t.dataset.page === 'setup' ? toggleSetup() : go(t.dataset.page)));
   /* rotella: apre il Setup; toccata di nuovo lo chiude e torna alla scheda di prima, come "indietro" */
-  let closingSetup = false;
-  window.addEventListener('popstate', () => { closingSetup = false; });
-  function toggleSetup() {
-    if (st.page !== 'setup') { go('setup'); return; }
-    if (closingSetup) return;
-    closingSetup = true;
-    history.back();
+  let passoSetup = null;
+  function mostraSetup(aperto) {
+    clearTimeout(cambio); clearTimeout(luce); document.body.classList.remove('cambia'); accendi();
+    document.body.classList.toggle('in-setup', aperto);
+    document.querySelectorAll('[data-setup]').forEach(b => { if (aperto) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+    showPage(aperto ? 'setup' : st.tab);
+    if (!calmo.matches) ['#topbar', '#pages', '#tabbar'].forEach(q => $(q).animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220 }));
   }
-  $('#btnSetup').addEventListener('click', toggleSetup);
+  document.querySelectorAll('[data-setup]').forEach(b => b.addEventListener('click', () => {
+    if (passoSetup) { App.chiudiPasso(passoSetup); return; }
+    mostraSetup(true);
+    passoSetup = App.apriPasso(() => { passoSetup = null; mostraSetup(false); });
+  }));
+
+  /* finestra di conferma (per esempio "Eliminare?"): "indietro" vale No */
+  let dlgYes = null, passoDlg = null;
+  function askConfirm(text, onYes) {
+    if (passoDlg) return;
+    dlgYes = onYes;
+    $('#dlgText').textContent = text;
+    $('#dialog').classList.add('on');
+    passoDlg = App.apriPasso(() => { passoDlg = null; dlgYes = null; $('#dialog').classList.remove('on'); });
+  }
+  $('#dlgNo').addEventListener('click', () => { if (passoDlg) App.chiudiPasso(passoDlg); });
+  $('#dlgYes').addEventListener('click', () => { const f = dlgYes; if (passoDlg) App.chiudiPasso(passoDlg); if (f) f(); });
+
+  /* uscendo dalla pagina si spegne la fotocamera; tornandoci si riaccende */
+  window.addEventListener('pagehide', stopCamera);
+  window.addEventListener('pageshow', e => { if (e.persisted && st.page === 'camera') startCamera(); });
 
   /* niente zoom della pagina con il pizzico o il doppio tocco */
   document.addEventListener('gesturestart', e => e.preventDefault());
@@ -900,17 +876,19 @@
     b.style.maxHeight = Math.max(120, Math.min(room, b.parentNode.clientHeight - 50)) + 'px';
   }
   if (window.visualViewport) window.visualViewport.addEventListener('resize', fitFind);
+  let passoFind = null;
   function openFind() {
     closeCard();
     find.open = true; $('#inFind').value = ''; $('#inFind').placeholder = G.t('find.ph');
     $('#findBox').classList.add('on'); renderFindBtn(); renderFindList(); fitFind();
+    passoFind = App.apriPasso(() => {
+      passoFind = null; find.open = false;
+      $('#inFind').blur(); $('#findBox').classList.remove('on'); $('#findList').textContent = '';
+      renderFindBtn();
+    });
     $('#inFind').focus();
   }
-  function closeFind() {
-    if (!find.open) return;
-    find.open = false; $('#inFind').blur(); $('#findBox').classList.remove('on'); $('#findList').textContent = '';
-    renderFindBtn();
-  }
+  function closeFind() { if (passoFind) App.chiudiPasso(passoFind); }
   function endFind() {
     findGen++; find.raw = find.peak = find.res = null;
     renderFindBtn(); renderStatus(); requestDraw();
@@ -1057,6 +1035,7 @@
     fig.appendChild(cap);
     const body = $('#cardBody'); body.insertBefore(fig, body.firstChild);
   }
+  let passoCard = null;
   function openCard(p) {
     st.sel = p;
     const h = $('#cardName'); h.textContent = p.name + ' ';
@@ -1069,14 +1048,14 @@
     peakPhoto(p).then(ph => showPhoto(p, ph));
     $('#card').classList.remove('open');
     $('#card').classList.add('on');
+    if (!passoCard) passoCard = App.apriPasso(() => {
+      passoCard = null; st.sel = null;
+      $('#card').classList.remove('on', 'open');
+      requestDraw();
+    });
     requestDraw();
   }
-  function closeCard() {
-    if (!st.sel && !$('#card').classList.contains('on')) return;
-    st.sel = null;
-    $('#card').classList.remove('on', 'open');
-    requestDraw();
-  }
+  function closeCard() { if (passoCard) App.chiudiPasso(passoCard); }
   $('#btnCardClose').addEventListener('click', e => { e.stopPropagation(); closeCard(); });
   let cardDrag = null;
   $('#cardHead').addEventListener('pointerdown', e => { cardDrag = { y: e.clientY }; });
@@ -1298,7 +1277,7 @@
      della mano non entra nel calcolo. Si può trascinare da qualsiasi punto dello schermo, per non coprire la cima.
      Si salva solo la direzione. */
   const PRESS_MS = 500, OFF_MAX = 20;
-  let press = null, pressed = false;           /* pressed: il "click" che segue la pressione lunga va ignorato */
+  let passoAl = null, press = null, pressed = false;           /* pressed: il "click" che segue la pressione lunga va ignorato */
   function camNote(k, vars) {
     const m = $('#camMsg'), t = G.t(k, vars);
     m.textContent = t;
@@ -1314,14 +1293,16 @@
     /* raw: correzione esatta; val: al decimo; del: spostamento in altezza del nome, solo sullo schermo */
     al = { peak: p, raw: set.offset, val: set.offset, del: 0, ptr };
     $('#page-camera').classList.add('allinea');
+    passoAl = App.apriPasso(() => {
+      passoAl = null; al = null;
+      $('#page-camera').classList.remove('allinea');
+      requestDraw();
+    });
     renderAlign(); requestDraw();
   }
   function endAlign() {
     clearTimeout(press && press.t); press = null;
-    if (!al) return;
-    al = null;
-    $('#page-camera').classList.remove('allinea');
-    requestDraw();
+    if (passoAl) App.chiudiPasso(passoAl);
   }
   function renderAlign() {
     const drag = !!al.ptr, over = Math.abs(al.val) > OFF_MAX;
@@ -1390,7 +1371,6 @@
   }
   overlay.addEventListener('pointerup', alignUp);
   overlay.addEventListener('pointercancel', alignUp);
-  overlay.addEventListener('contextmenu', e => e.preventDefault());
   $('#btnAlignNo').addEventListener('click', endAlign);
   $('#btnAlignYes').addEventListener('click', () => {
     if (!al || Math.abs(al.val) > OFF_MAX) return;
@@ -1406,14 +1386,15 @@
   });
 
   /* =================================================================
-     CALIBRAZIONE DELLA BUSSOLA: a ogni avvio, dopo lo splash e quando la bussola
+     CALIBRAZIONE DELLA BUSSOLA: a ogni apertura (non se la pagina è stata ricaricata), dopo lo splash e quando la bussola
      dà i dati, oppure da Setup con "Ricalibra bussola". Finisce quando:
      1. il dispositivo è ruotato abbastanza attorno a ciascuno dei suoi tre assi;
      2. la bussola concorda col giroscopio in ogni posizione (senza giroscopio basta il punto 1).
      ================================================================= */
   const CAL_DEG = 720, CAL_MIN = 25;           /* gradi richiesti per asse; sotto CAL_MIN gradi al secondo non si conta */
   const CAL_SEC = 6, CAL_N = 40, CAL_TOL = 6;   /* verifica: letture degli ultimi secondi, quante almeno, scarto accettato (±gradi) */
-  const cal = { done: false, on: false };
+  const cal = { done: ricaricata(), on: false };
+  let passoCal = null;
   function resetCalib() {
     Object.assign(cal, { done: false, acc: [0, 0, 0], prev: null, t: 0, l: [] });
     $('#calFill').style.width = '0'; $('#calBar').setAttribute('aria-valuenow', 0); $('#calText').textContent = G.t('cal.text');
@@ -1432,8 +1413,9 @@
     return (v[Math.round((N - 1) * 0.9)] - v[Math.round((N - 1) * 0.1)]) / 2;
   }
   function calibra() {
-    if (!cal.on && (!S.ok || $('#splash') || leaving)) return;
-    if (!cal.on) { resetCalib(); cal.on = true; $('#calib').classList.add('on'); }
+    if (!cal.on && (!S.ok || $('#splash'))) return;
+    if (!cal.on) { resetCalib(); cal.on = true; $('#calib').classList.add('on');
+      passoCal = App.apriPasso(() => { passoCal = null; cal.done = true; cal.fine = null; cal.on = false; $('#calib').classList.remove('on'); }); }
     const now = { X: S.X, Y: S.Y, Z: S.Z }, t = S.stamp;
     if (cal.prev && t - cal.t < 40) return;
     if (cal.prev && t - cal.t < 500) {
@@ -1455,7 +1437,7 @@
     }
     cal.prev = now; cal.t = t;
   }
-  function endCalib() { cal.done = true; cal.fine = null; cal.on = false; $('#calib').classList.remove('on'); }
+  function endCalib() { if (passoCal) App.chiudiPasso(passoCal); }
   $('#btnCalSkip').addEventListener('click', endCalib);
   $('#btnRecal').addEventListener('click', () => { cal.fine = null; cal.done = false; });      /* la finestra si apre al fotogramma successivo */
 
@@ -1504,7 +1486,7 @@
   /* =================================================================
      SETUP
      ================================================================= */
-  function segSet(id, v) { document.querySelectorAll('#' + id + ' button').forEach(b => b.classList.toggle('on', b.dataset.v === String(v))); }
+  function segSet(id, v) { document.querySelectorAll('#' + id + ' button').forEach(b => { const on = b.dataset.v === String(v); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); }
   async function refreshSetup() {
     segSet('segLang', set.lang);
     segSet('segCache', set.cacheMB);
@@ -1519,12 +1501,12 @@
     $('#valOffset').textContent = signed(set.offset) + '°';
     $('#rngFov').value = set.fov;
     $('#valFov').textContent = set.fov + '°';
-    $('#noteVersione').textContent = 'il baldOcchiale v' + CONFIG.versione + ' · ' + CONFIG.data;
     $('#notePeaksDate').textContent = st.peaksTs ? fmtDate(st.peaksTs) : '';
     const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
     const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
-    $('#btnInstall').style.display = (!standalone && st.installEvt) ? '' : 'none';
-    $('#noteInstall').textContent = standalone ? G.t('setup.install.done') : (st.installEvt ? '' : (ios ? G.t('setup.install.ios') : G.t('setup.install.other')));
+    $('#boxInstall').hidden = !!standalone || st.installed;
+    $('#btnInstall').hidden = !st.installEvt;
+    $('#noteInstall').textContent = st.installEvt ? '' : G.t(ios ? 'setup.install.ios' : 'setup.install.other');
     const used = await D.cacheUsage();
     $('#noteCache').textContent = G.t('setup.cache.used', { mb: G.num(used.free / 1048576, 1), max: set.cacheMB }) +
       ' · ' + G.t('setup.cache.fav', { mb: G.num(used.fav / 1048576, 1) });
@@ -1556,17 +1538,19 @@
   });
 
   /* ---------- Tutorial: si chiude con "indietro" o toccando il titolo ---------- */
-  function closeTutorial() { const t = $('#tutorial'); t.classList.remove('on'); t.textContent = ''; }
+  let passoTutorial = null;
+  App.chiudiTutorial = () => { if (passoTutorial) App.chiudiPasso(passoTutorial); };       /* la chiama anche js/manuale.js */
   $('#btnTutorial').addEventListener('click', () => {
-    if ($('#tutorial').classList.contains('on')) return;
+    if (passoTutorial) return;
     const f = document.createElement('iframe');
     f.src = 'manualebaldocchiale.html'; f.title = 'Tutorial';
     $('#tutorial').appendChild(f); $('#tutorial').classList.add('on');
-    history.pushState({ bc: st.page }, '');
+    passoTutorial = App.apriPasso(() => { passoTutorial = null; const t = $('#tutorial'); t.classList.remove('on'); t.textContent = ''; });
   });
 
   /* ---------- Installazione ---------- */
   window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); st.installEvt = e; if (st.page === 'setup') refreshSetup(); });
+  window.addEventListener('appinstalled', () => { st.installed = true; st.installEvt = null; if (st.page === 'setup') refreshSetup(); });
   $('#btnInstall').addEventListener('click', async () => {
     if (!st.installEvt) return;
     st.installEvt.prompt();
@@ -1623,7 +1607,7 @@
   }
   function startPreview(pl) {
     st.preview = pl; resetData();
-    history.pushState({ bc: 'panorama' }, ''); showPage('panorama');
+    vai('panorama');
     renderStatus(); pipeline();
   }
   function stopPreview() {
@@ -1702,13 +1686,20 @@
   $('#inLat').addEventListener('input', e => { if (e.inputType === 'insertFromPaste') splitPair(); updateEst(); });
   $('#inLat').addEventListener('change', () => { splitPair(); updateEst(); });
   $('#inLon').addEventListener('input', updateEst);
+  let passoAdd = null;
+  function chiusoAdd() {
+    passoAdd = null;
+    if (favBusy) setTimeout(() => { passoAdd = App.apriPasso(chiusoAdd); }, 0);      /* durante il download resta aperto */
+    else $('#addPlace').classList.remove('on');
+  }
+  function closeAdd() { if (!favBusy && passoAdd) App.chiudiPasso(passoAdd); }
   async function openAdd() {
     $('#inName').value = ''; $('#addMsg').textContent = '';
     const p = S.pos;
     $('#inLat').value = p ? p.lat.toFixed(5) : '';
     $('#inLon').value = p ? p.lon.toFixed(5) : '';
     $('#addPlace').classList.add('on');
-    history.pushState({ bc: st.page }, '');
+    passoAdd = App.apriPasso(chiusoAdd);
     updateEst();
     try {
       await loadLeaflet();
@@ -1731,10 +1722,9 @@
       $('#addHint').textContent = G.t('fav.nomap');
     }
   }
-  function closeAdd() { if (!favBusy) $('#addPlace').classList.remove('on'); }
   $('#btnFavAdd').addEventListener('click', openAdd);
-  $('#btnAddClose').addEventListener('click', () => { if (!favBusy) history.back(); });
-  $('#btnAddCancel').addEventListener('click', () => { if (!favBusy) history.back(); });
+  $('#btnAddClose').addEventListener('click', closeAdd);
+  $('#btnAddCancel').addEventListener('click', closeAdd);
   $('#btnAddGo').addEventListener('click', async () => {
     if (favBusy) return;
     const c = readCoords();
@@ -1753,7 +1743,7 @@
       });
       places.push(pl); savePlaces();
       favBusy = false; $('#btnAddGo').disabled = false; setProgress(null);
-      history.back();
+      closeAdd();
       favMsg(G.t('fav.dl.ok', { n: name }));
       renderFav();
     } catch (e) {
@@ -1769,9 +1759,7 @@
      ================================================================= */
   G.applyI18n();
   setFollow(true); renderZoom(); renderReal(); renderElev();
-  history.replaceState({ bcRoot: true }, '');
-  history.pushState({ bc: 'panorama' }, '');
-  showPage('panorama');
+  accendi(); showPage(st.tab);
   setStatus(G.t('st.waitgps'));
   S.init(); updateGate();
   S.startGPS();

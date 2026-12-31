@@ -1,8 +1,10 @@
-/* splash.js - schermata iniziale del baldOcchiale: entra in 1 s, la finta barra di caricamento si riempie in 5 s,
-   esce in 1 s e lascia vedere l'app, che intanto è già partita sotto. Non si salta col tocco. */
+/* splash.js - schermata iniziale del baldOcchiale: entra ed esce in dissolvenza e lascia vedere l'app, che intanto è già partita sotto.
+   Se la pagina è stata ricaricata lo splash non c'è (lo toglie index.html). */
 (function (d) {
   'use strict';
-  var ENTRA = 1000, CARICA = 5000, ESCE = 1000;       /* millisecondi */
+  function caso(a, b) { return a + Math.random() * (b - a); }
+  var ENTRA = 1000, ESCE = 1000;                      /* millisecondi */
+  var CARICA = 5000 * caso(.8, 1.2);
   var box = d.getElementById('splash'), sp = d.getElementById('sp'), barra = d.getElementById('spCarica'), pieno = d.getElementById('spPieno');
   if (!box) return;
   /* lingua scelta in Setup: predefinito italiano */
@@ -11,11 +13,8 @@
   d.getElementById('spVer').textContent = 'v' + CONFIG.versione;
   if (lang === 'en') { d.getElementById('spDa').textContent = 'Brought into focus by'; barra.setAttribute('aria-label', 'Loading'); }
 
-  function caso(a, b) { return a + Math.random() * (b - a); }
-  /* andamento della barra: un tratto liscio fino a un punto a caso tra 17 e 26%,
-     poi 3-5 impuntamenti in punti e di durata a caso, con tratti a velocità diverse in mezzo */
   function andamento() {
-    var p0 = caso(17, 26), t0 = CARICA * p0 * caso(.0087, .0107), n = 3 + Math.floor(Math.random() * 3), i;
+    var p0 = caso(10, 30), t0 = CARICA * p0 * caso(.0087, .0107), n = 3 + Math.floor(Math.random() * 3), i;
     var stop = [], passi = [], ferme = [], corse = [], somma = 0, resto = CARICA - t0, fermo = resto * caso(.42, .55), l = [{ t: 0, p: 0 }, { t: t0, p: p0 }];
     stop.push(p0);
     for (i = 1; i < n; i++) stop.push(p0 + (97 - p0) * (i + caso(-.32, .32)) / n);
@@ -47,9 +46,19 @@
     x.onfinish = fine;
   }
   function fine() { box.classList.add('via'); box.remove(); }
-  /* i tocchi sullo splash non arrivano all'app sotto */
-  ['pointerdown', 'touchstart', 'click', 'contextmenu'].forEach(function (ev) {
-    box.addEventListener(ev, function (e) { e.preventDefault(); e.stopPropagation(); }, { passive: false });
+  function lettera() {
+    var m = d.querySelector('.sp-titolo svg').getScreenCTM(), a = new DOMPoint(135, 2211.84).matrixTransform(m), b = new DOMPoint(1167, 3715.84).matrixTransform(m);
+    return { left: a.x, top: a.y, right: b.x, bottom: b.y };
+  }
+  var uscito = false;
+  function esci() {
+    if (uscito) return;
+    uscito = true;
+    sfuma(box, 1, 0, ESCE, fine);
+  }
+  box.addEventListener('click', function (e) {
+    var r = lettera();
+    if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) esci();
   });
-  sfuma(sp, 0, 1, ENTRA, function () { carica(function () { sfuma(box, 1, 0, ESCE, fine); }); });
+  sfuma(sp, 0, 1, ENTRA, function () { if (!uscito) carica(esci); });
 })(document);
