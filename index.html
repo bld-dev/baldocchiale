@@ -9,13 +9,13 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="il baldOcchiale">
 <title>il baldOcchiale</title>
-<link rel="manifest" href="manifest.webmanifest?v=1.01.039">
-<link rel="icon" type="image/svg+xml" href="img/icon.svg?v=1.01.039">
-<link rel="apple-touch-icon" href="img/icon-180.png?v=1.01.039">
-<link rel="stylesheet" href="css/baldocchiale.css?v=1.01.039">
-<link rel="stylesheet" href="css/sky.css?v=1.01.039">
-<script src="js/config.js?v=1.01.039"></script>
-<script src="js/comune.js?v=1.01.039"></script>
+<link rel="manifest" href="manifest.webmanifest?v=1.01.041">
+<link rel="icon" type="image/svg+xml" href="img/icon.svg?v=1.01.041">
+<link rel="apple-touch-icon" href="img/icon-180.png?v=1.01.041">
+<link rel="stylesheet" href="css/baldocchiale.css?v=1.01.041">
+<link rel="stylesheet" href="css/sky.css?v=1.01.041">
+<script src="js/config.js?v=1.01.041"></script>
+<script src="js/comune.js?v=1.01.041"></script>
 </head>
 <body>
 
@@ -63,23 +63,38 @@
       <div class="panowrap">
         <canvas id="pano"></canvas>
         <div class="statusline" id="statusPano"></div>
-        <button id="btnFollow" class="followbtn on" aria-label="Bussola">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path class="needle" d="M12 5l2.6 7H9.4z"/><path d="M12 19l-2.6-7h5.2z"/></svg>
-        </button>
-        <div class="modelabel" id="modeLabel"></div>
-        <div class="ctlgrp zoomgrp">
+        <!-- controlli in colonna, a destra o a sinistra (Setup, "Posizione dei controlli"); col telefono in orizzontale su due colonne -->
+        <div class="comandi">
+        <div class="ctlgrp">
+          <button id="btnFind" class="findbtn" aria-label="Ricerca vetta">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>
+          </button>
+          <div class="ctllabel" data-i18n="ctl.find"></div>
+          <button id="btnReal" class="findbtn" aria-label="Proporzioni reali">1:1</button>
+          <div class="ctllabel due" data-i18n="ctl.real"></div>
           <div class="zoombox">
             <button class="zbtn" id="btnZoomIn" aria-label="Zoom +">+</button>
             <span class="zval" id="zoomVal">1×</span>
             <button class="zbtn" id="btnZoomOut" aria-label="Zoom −">−</button>
           </div>
           <div class="ctllabel" data-i18n="ctl.zoom"></div>
-          <button id="btnReal" class="findbtn" aria-label="Proporzioni reali">1:1</button>
-          <div class="ctllabel due" data-i18n="ctl.real"></div>
-          <button id="btnFind" class="findbtn" aria-label="Ricerca vetta">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>
+        </div>
+        <div class="ctlgrp">
+          <div class="elevbox">
+            <button class="ebtn" id="btnElevUp" aria-label="Più in alto">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>
+            </button>
+            <span class="eval" id="elevVal">+0</span>
+            <button class="ebtn" id="btnElevDown" aria-label="Più in basso">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+            </button>
+          </div>
+          <div class="ctllabel" data-i18n="ctl.elev"></div>
+          <button id="btnFollow" class="followbtn on" aria-label="Bussola">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path class="needle" d="M12 5l2.6 7H9.4z"/><path d="M12 19l-2.6-7h5.2z"/></svg>
           </button>
-          <div class="ctllabel" data-i18n="ctl.find"></div>
+          <div class="modelabel" id="modeLabel"></div>
+        </div>
         </div>
         <!-- ricerca vetta: campo coi risultati e frecce ai lati (la direzione in cui girarsi) -->
         <div class="findbox" id="findBox">
@@ -89,18 +104,6 @@
         </div>
         <svg class="frec sx" id="frecSx" viewBox="0 0 24 96" aria-hidden="true"><path d="M24 0L0 48L24 96Z"/></svg>
         <svg class="frec dx" id="frecDx" viewBox="0 0 24 96" aria-hidden="true"><path d="M0 0L24 48L0 96Z"/></svg>
-        <div class="ctlgrp elevgrp">
-        <div class="elevbox">
-          <button class="ebtn" id="btnElevUp" aria-label="Più in alto">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>
-          </button>
-          <span class="eval" id="elevVal">+0</span>
-          <button class="ebtn" id="btnElevDown" aria-label="Più in basso">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
-          </button>
-        </div>
-          <div class="ctllabel" data-i18n="ctl.elev"></div>
-        </div>
         <div class="elevpill" id="elevPill"></div>
       </div>
     </section>
@@ -148,6 +151,14 @@
 
         <div class="box">
           <button class="btn largo" id="btnTutorial">Tutorial</button>
+        </div>
+
+        <div class="box">
+          <h2 data-i18n="setup.lato"></h2>
+          <div class="seg" id="segLato">
+            <button data-v="sx" data-i18n="setup.lato.sx"></button>
+            <button data-v="dx" data-i18n="setup.lato.dx"></button>
+          </div>
         </div>
 
         <div class="box">
@@ -327,12 +338,12 @@
   </div>
 </div>
 
-<script src="js/chiusura.js?v=1.01.039"></script>
-<script src="js/splash.js?v=1.01.039"></script>
-<script src="js/i18n.js?v=1.01.039"></script>
-<script src="js/data.js?v=1.01.039"></script>
-<script src="js/declinazione.js?v=1.01.039"></script>
-<script src="js/sensors.js?v=1.01.039"></script>
-<script src="js/baldocchiale.js?v=1.01.039"></script>
+<script src="js/chiusura.js?v=1.01.041"></script>
+<script src="js/splash.js?v=1.01.041"></script>
+<script src="js/i18n.js?v=1.01.041"></script>
+<script src="js/data.js?v=1.01.041"></script>
+<script src="js/declinazione.js?v=1.01.041"></script>
+<script src="js/sensors.js?v=1.01.041"></script>
+<script src="js/baldocchiale.js?v=1.01.041"></script>
 </body>
 </html>

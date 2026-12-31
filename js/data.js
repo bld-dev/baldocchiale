@@ -657,7 +657,7 @@ window.BALDOCCHIALE = window.BALDOCCHIALE || {};
       elev, diff: q.ele - obs.h, prom: parseEle(p.tags.prominence), sky
     };
   }
-  /* Una sola vetta, anche se coperta (hidden) o esclusa da "Quantità di vette": serve alla ricerca */
+  /* Una sola vetta, anche se coperta (hidden) o esclusa da "Densità vette": serve alla ricerca */
   async function onePeak(dem, obs, hor, p) {
     const d = distance(obs.lat, obs.lon, p.lat, p.lon);
     if (d > MAXD || d < 50) return null;

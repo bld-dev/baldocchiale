@@ -26,7 +26,8 @@ body { background: none; }
 .title { font-weight: 800; letter-spacing: -.03em; }
 .title .t-il { font-weight: 400; } .title .t-name { color: var(--sky-nome); }
 .title .lens .ring { stroke: var(--sky-nome); filter: none; }
-#topbar, .testata { border-bottom: 0; background: linear-gradient(180deg, var(--sky-alto) 70%, transparent); } #topbar { padding-right: 16px; } #topbar .title, .testata a.title { font-size: 1.95rem; }
+#topbar, .testata { border-bottom: 0; background: linear-gradient(180deg, var(--sky-alto) 70%, transparent); } #topbar { padding-right: 10px; }      /* rotella in asse con i controlli del Panorama */
+ #topbar .title, .testata a.title { font-size: 1.95rem; }
 @media (max-width: 350px) { #topbar .title, .testata a.title { font-size: 1.6rem; } }
 
 /* pulsanti e riquadri */

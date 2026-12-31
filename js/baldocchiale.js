@@ -12,7 +12,7 @@
   const $ = s => document.querySelector(s);
 
   /* ---------- Impostazioni (salvate sul telefono) ---------- */
-  const DEF = { lang: 'it', cacheMB: 100, offset: 0, fov: 65, qty: 1, real: false };
+  const DEF = { lang: 'it', cacheMB: 100, offset: 0, fov: 65, qty: 1, real: false, lato: 'dx' };
   const ELEV = [0, 50, 100, 200, 500, 1000, 2000];   /* passi dell'elevazione (m sopra il terreno) */
   const ZMAX = 12;                             /* zoom massimo del panorama */
   const ZMIN = 0.5;                            /* zoom minimo: sotto 1 i pulsanti vanno a passi di 0,1 */
@@ -20,6 +20,7 @@
   let set = Object.assign({}, DEF);
   try { Object.assign(set, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { }
   if (![0.5, 1, 1.5].includes(set.qty)) set.qty = 1;
+  if (set.lato !== 'sx') set.lato = 'dx';
   function save() { try { localStorage.setItem(KEY, JSON.stringify(set)); } catch (e) { } }
   G.lang = set.lang;
   const PKEY = 'baldocchiale.places';
@@ -570,7 +571,7 @@
 
     /* 4. vette nell'inquadratura */
     const inView = [];
-    /* vetta cercata: sempre disegnata e col nome in alto, anche se coperta o esclusa da "Quantità di vette" */
+    /* vetta cercata: sempre disegnata e col nome in alto, anche se coperta o esclusa da "Densità vette" */
     const fid = find.peak ? find.peak.id : null;
     const list = fid !== null && !R.visible.some(p => p.id === fid) ? R.visible.concat(find.peak) : R.visible;
     let found = null;
@@ -1491,6 +1492,7 @@
     segSet('segLang', set.lang);
     segSet('segCache', set.cacheMB);
     segSet('segQty', set.qty);
+    segSet('segLato', set.lato);
     const cp = curPos();
     const p = cp || { lat: 45.7, lon: 10.8 };
     $('#noteArea').textContent = G.t('setup.area', { mb: G.num(D.estimateMB(p.lat, p.lon), 0) });
@@ -1516,6 +1518,9 @@
     if (st.res) setStatus(G.t('st.ready', { n: st.res.visible.length })); else renderStatus();
     refreshSetup(); requestDraw();
   }));
+  /* lato dei controlli del Panorama */
+  function renderLato() { $('.panowrap').classList.toggle('a-sx', set.lato === 'sx'); }
+  document.querySelectorAll('#segLato button').forEach(b => b.addEventListener('click', () => { set.lato = b.dataset.v; save(); renderLato(); refreshSetup(); }));
   document.querySelectorAll('#segQty button').forEach(b => b.addEventListener('click', () => {
     const v = parseFloat(b.dataset.v);
     if (v === set.qty) return;
@@ -1758,7 +1763,7 @@
      AVVIO
      ================================================================= */
   G.applyI18n();
-  setFollow(true); renderZoom(); renderReal(); renderElev();
+  setFollow(true); renderZoom(); renderReal(); renderElev(); renderLato();
   accendi(); showPage(st.tab);
   setStatus(G.t('st.waitgps'));
   S.init(); updateGate();

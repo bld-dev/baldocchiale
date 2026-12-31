@@ -114,21 +114,21 @@ body.in-setup .setup { padding-bottom: calc(20px + env(safe-area-inset-bottom));
 
 /* ---------- Panorama ---------- */
 .statusline {
-  position: absolute; left: 10px; top: 8px; right: 64px; z-index: 4; pointer-events: none;
+  position: absolute; left: 10px; top: 8px; right: var(--ctl-w); z-index: 4; pointer-events: none;
   font-size: 12px; color: var(--muted); line-height: 16px; text-shadow: 0 0 4px var(--bg), 0 0 8px var(--bg);
 }
 .statusline .prev { pointer-events: auto; }
 .statusline b { color: var(--c); font-weight: 600; }
 .statusline .err { color: var(--danger); }
-.panowrap { position: relative; flex: 1 1 auto; touch-action: none; overflow: hidden; }
+.panowrap { --ctl-w: 64px; position: relative; flex: 1 1 auto; touch-action: none; overflow: hidden; }
 #pano { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .followbtn {
-  position: absolute; right: 10px; top: 10px; width: 44px; height: 44px; border-radius: 50%;
+  width: 44px; height: 44px; margin-top: 7px; padding: 0; border-radius: 50%;
   border: 1px solid var(--line); background: rgba(15, 21, 28, .85); color: var(--muted);
   display: grid; place-items: center; cursor: pointer;
 }
 .followbtn svg { width: 26px; height: 26px; }
-.modelabel { position: absolute; right: 4px; top: 57px; width: 56px; text-align: center; font-size: 10px; color: var(--muted); z-index: 5; pointer-events: none; }
+.modelabel { text-align: center; font-size: 10px; color: var(--muted); pointer-events: none; }
 .modelabel.on { color: var(--c); }
 .zoombox {
   display: flex; flex-direction: column; align-items: center;
@@ -139,12 +139,12 @@ body.in-setup .setup { padding-bottom: calc(20px + env(safe-area-inset-bottom));
 .zval { font-size: 12px; color: var(--muted); padding: 1px 0; }
 .followbtn.on { color: var(--c); border-color: var(--c-dim); box-shadow: 0 0 8px var(--c-dim); }
 .followbtn .needle { fill: currentColor; }
-/* elevazione: frecce a sinistra e indicazione "Altezza da terra" in basso */
+/* elevazione: frecce e indicazione "Altezza da terra" in basso */
 .elevbox {
   display: flex; flex-direction: column; align-items: center;
   border: 1px solid var(--line); border-radius: 24px; background: rgba(15, 21, 28, .85); overflow: hidden;
 }
-.ebtn { width: 48px; height: 44px; border: 0; background: none; color: var(--c); display: grid; place-items: center; cursor: pointer; }
+.ebtn { width: 44px; height: 44px; border: 0; background: none; color: var(--c); display: grid; place-items: center; cursor: pointer; }
 .ebtn svg { width: 26px; height: 26px; stroke-width: 2.4; }
 .ebtn:active { background: var(--panel2); }
 .eval { font-size: 12px; color: var(--txt); padding: 2px 0; font-variant-numeric: tabular-nums; }
@@ -155,20 +155,27 @@ body.in-setup .setup { padding-bottom: calc(20px + env(safe-area-inset-bottom));
 }
 .elevpill.on { display: block; }
 /* gruppi di controlli con l'etichetta sotto (come "Bussola") */
-.ctlgrp { position: absolute; z-index: 5; display: flex; flex-direction: column; align-items: center; gap: 3px; }
-.zoomgrp { right: 10px; top: 78px; }
-.elevgrp { left: 10px; bottom: 40px; }
+.comandi { position: absolute; right: 4px; top: 10px; z-index: 5; display: flex; flex-direction: column; pointer-events: none; }
+.ctlgrp { width: 56px; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.ctlgrp > * { flex: none; pointer-events: auto; }
+.ctlgrp > .ctllabel, .ctlgrp > .modelabel { pointer-events: none; }
+.zoombox, .elevbox { margin-top: 7px; }
+.comandi > .ctlgrp:first-child > :first-child { margin-top: 0; }
+/* controlli a sinistra */
+.panowrap.a-sx .comandi { right: auto; left: 4px; }
+.panowrap.a-sx .statusline { left: var(--ctl-w); right: 10px; }
+.panowrap.a-sx .findbox { left: var(--ctl-w); right: 10px; }
 .ctllabel { font-size: 10px; color: var(--muted); text-align: center; white-space: nowrap; pointer-events: none; }
 .elevpill b { display: block; font-size: 13px; color: var(--txt); font-weight: 600; }
-/* ricerca vetta: lente sotto lo zoom, campo coi risultati, frecce ai lati */
+/* ricerca vetta: lente, campo coi risultati, frecce ai lati */
 .findbtn {
   width: 44px; height: 44px; margin-top: 7px; padding: 0; border-radius: 50%; border: 1px solid var(--line);
   background: rgba(15, 21, 28, .85); color: var(--txt); display: grid; place-items: center; cursor: pointer;
 }
 .findbtn { font-size: 14px; font-weight: 700; }
-.ctllabel.due { width: 56px; margin: 0 -6px; white-space: normal; line-height: 1.15; }
+.ctllabel.due { width: 56px; white-space: normal; line-height: 1.15; }
 .findbox {
-  position: absolute; left: 10px; right: 64px; top: 8px; z-index: 8; display: none; flex-direction: column;
+  position: absolute; left: 10px; right: var(--ctl-w); top: 8px; z-index: 8; display: none; flex-direction: column;
   max-height: calc(100% - 50px); padding: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 18px;
 }
 .findbox.on { display: flex; }
@@ -180,10 +187,11 @@ body.in-setup .setup { padding-bottom: calc(20px + env(safe-area-inset-bottom));
 .findlist .pk { width: 100%; padding: 10px 4px; border: 0; border-bottom: 1px solid var(--line); background: none; text-align: left; }
 .findlist .pk:last-child { border-bottom: 0; }
 .findlist .pk > div { min-width: 0; }
-.frec { position: absolute; top: max(39%, 382px); width: 24px; height: 96px; margin-top: -48px; z-index: 4; display: none; pointer-events: none; }
+.frec { position: absolute; top: 45%; width: 24px; height: 96px; margin-top: -48px; z-index: 4; display: none; pointer-events: none; }
 .frec path { fill: rgba(6, 18, 31, .6); stroke: none; }
 .frec.on { display: block; }
-.frec.sx { left: 8px; } .frec.dx { right: 13px; }
+.frec.sx { left: 8px; } .frec.dx { right: var(--ctl-w); }      /* accanto ai controlli */
+.panowrap.a-sx .frec.sx { left: var(--ctl-w); } .panowrap.a-sx .frec.dx { right: 8px; }
 /* scheda dettagli vetta */
 .card {
   position: fixed; left: 0; right: 0; bottom: calc(var(--tab-h) + env(safe-area-inset-bottom)); z-index: 41;
@@ -407,8 +415,10 @@ body.fade-out { animation: fade-out var(--fade-out) ease both; }
 /* telefono in orizzontale: schermo basso */
 @media (orientation: landscape) and (max-height: 560px) {
   .tab { min-height: 0; }
-  /* le frecce stanno accanto ai comandi, non sotto */
-  .frec { top: 45%; } .frec.sx { left: 68px; } .frec.dx { right: 68px; }
+  /* controlli su due colonne affiancate */
+  .panowrap { --ctl-w: 122px; }
+  .comandi { flex-direction: row; gap: 2px; }
+  .comandi > .ctlgrp > :first-child { margin-top: 0; }
   .card.open { max-height: 86vh; }
   .fullpanel { flex-direction: row; }
   #map { flex: 1 1 55%; }
@@ -435,12 +445,23 @@ body.fade-out { animation: fade-out var(--fade-out) ease both; }
 
 /* schermo molto basso: comandi del Panorama più compatti, così ci stanno tutti */
 @media (orientation: landscape) and (max-height: 380px) {
-  .followbtn { top: 4px; } .modelabel { top: 49px; } .zoomgrp { top: 66px; gap: 1px; }
-  .zbtn { height: 30px; } .findbtn { width: 38px; height: 38px; margin-top: 3px; }
+  .comandi { top: 6px; } .ctlgrp { gap: 1px; } .zbtn { height: 36px; }
   #calib .caldis { height: 70px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   #topbar, #pages, body.cambia #topbar, body.cambia #pages, body.fade-out, .is-tapped { animation: none; }
   .schede::before, .tab, .chiudi-app { transition: none; }
+}
+
+/* telefono corto in verticale: comandi più compatti, così la colonna ci sta tutta */
+@media (orientation: portrait) and (max-height: 700px) {
+  .comandi { top: 6px; } .ctlgrp { gap: 1px; } .zoombox, .elevbox, .findbtn, .followbtn { margin-top: 4px; }
+  .zbtn, .ebtn { height: 34px; }
+}
+/* ancora più corto: due colonne affiancate, come in orizzontale */
+@media (orientation: portrait) and (max-height: 590px) {
+  .panowrap { --ctl-w: 122px; }
+  .comandi { flex-direction: row; gap: 2px; }
+  .comandi > .ctlgrp > :first-child { margin-top: 0; }
 }
