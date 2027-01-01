@@ -12,7 +12,7 @@
   const $ = s => document.querySelector(s);
 
   /* ---------- Impostazioni (salvate sul telefono) ---------- */
-  const DEF = { lang: 'it', cacheMB: 100, offset: 0, fov: 65, qty: 1, real: false, lato: 'dx' };
+  const DEF = { lang: 'it', cacheMB: 100, offset: 0, incl: 0, fov: 65, qty: 1, real: false, lato: 'dx' };
   const ELEV = [0, 50, 100, 200, 500, 1000, 2000];   /* passi dell'elevazione (m sopra il terreno) */
   const ZMAX = 12;                             /* zoom massimo del panorama */
   const ZMIN = 0.5;                            /* zoom minimo: sotto 1 i pulsanti vanno a passi di 0,1 */
@@ -88,6 +88,14 @@
     set.offset = v; save();
     renderStatus(); requestDraw();
   }
+
+  /* correzione manuale dell'inclinazione (gradi, al decimo): si somma all'inclinazione misurata. Vale solo nella Fotocamera */
+  function setIncl(v) {
+    set.incl = Math.round(v * 10) / 10 || 0; save();
+    requestDraw();
+  }
+  /* correzioni attive, da scrivere in alto nella Fotocamera */
+  const corrTxt = (o, i) => (o ? ' · ' + G.t('st.decl', { v: signed(o) }) : '') + (i ? ' · ' + G.t('st.incl', { v: signed(i) }) : '');
 
   /* =================================================================
      NAVIGAZIONE: le schede cambiano in dissolvenza e non entrano nella cronologia.
@@ -1101,13 +1109,14 @@
     return (L / 2) / Math.tan(fov / 2);
   }
   /* proiezione dalla direzione (azimut vero, angolo) al punto sullo schermo della fotocamera */
-  function camProjector(W, H, corr) {       /* corr: correzione da usare al posto di quella attuale */
+  function camProjector(W, H, corr, incl) {       /* corr, incl: correzioni di direzione e inclinazione da usare al posto di quelle attuali */
     if (corr === undefined) corr = correction();
+    if (incl === undefined) incl = set.incl;
     const f = focal(W, H);
     const th = S.screenAngle() * DEG, cT = Math.cos(th), sT = Math.sin(th);
     const X = S.X, Y = S.Y, Zv = S.Z;
     const proj = (azTrue, el) => {
-      const a = (azTrue - corr) * DEG, e = el * DEG, ce = Math.cos(e);
+      const a = (azTrue - corr) * DEG, e = (el - incl) * DEG, ce = Math.cos(e);
       const t0 = Math.sin(a) * ce, t1 = Math.cos(a) * ce, t2 = Math.sin(e);
       const dx = t0 * X[0] + t1 * X[1] + t2 * X[2];
       const dy = t0 * Y[0] + t1 * Y[1] + t2 * Y[2];
@@ -1116,7 +1125,7 @@
       const sx = dx * cT - dy * sT, su = dx * sT + dy * cT;
       return [W / 2 + f * sx / -dz, H / 2 - f * su / -dz];
     };
-    /* proiezione inversa: dal punto sullo schermo ad azimut magnetico e angolo, telefono inclinato compreso */
+    /* proiezione inversa: dal punto sullo schermo ad azimut magnetico e angolo, senza correzioni, telefono inclinato compreso */
     const dirAt = (x, y) => {
       const sx = (x - W / 2) / f, su = (H / 2 - y) / f;
       const dx = sx * cT + su * sT, dy = su * cT - sx * sT;
@@ -1169,10 +1178,9 @@
     st.camRects = []; st.camDots = [];
     const hud = $('#camHud');
     if (!S.ok) { hud.textContent = '—'; return; }
-    const v = S.view(), off = al ? al.val : set.offset;
+    const v = S.view(), off = al ? al.val : set.offset, inc = al ? al.valI : set.incl, pitch = v.pitch + inc;
     const headTrue = wrap360(v.heading + correction() - set.offset + off);
-    hud.textContent = G.dir16(headTrue) + ' ' + G.num(headTrue, 0) + '° · ' + (v.pitch >= 0 ? '+' : '') + G.num(v.pitch, 1) + '°' +
-      (off ? ' · ' + G.t('st.corr', { v: signed(off) }) : '');
+    hud.textContent = G.dir16(headTrue) + ' ' + G.num(headTrue, 0) + '° · ' + signed(pitch) + '°' + corrTxt(off, inc);
     if (al) { drawAlign(ctx, W, H, headTrue); return; }
     const { placed, items } = drawCamLayer(ctx, W, H, 48);
     st.camRects = placed.map(p => ({ x: p.x, y: p.y, w: p.w, h: p.h, peak: p.it.peak }));
@@ -1244,7 +1252,7 @@
     const p = curPos();
     if (p) lines.push(p.lat.toFixed(5) + ', ' + p.lon.toFixed(5));
     if (st.base) lines.push(G.t('st.alt', { m: G.num(Math.round(st.base.ground - D.EYE)) }));
-    if (v) lines.push(G.dir16(headTrue) + ' ' + G.num(headTrue, 0) + '° · ' + (v.pitch >= 0 ? '+' : '') + G.num(v.pitch, 1) + '°');
+    if (v) lines.push(G.dir16(headTrue) + ' ' + G.num(headTrue, 0) + '° · ' + signed(v.pitch + set.incl) + '°');
     ctx.font = '12px system-ui, sans-serif'; ctx.fillStyle = '#ffffff';
     ctx.shadowColor = 'rgba(0,0,0,.8)'; ctx.shadowBlur = 4;
     lines.forEach((t, k) => ctx.fillText(t, 16, 56 + k * 16));
@@ -1276,7 +1284,7 @@
      Pressione lunga su un nome, poi si trascina sulla cima reale. Immagine e bussola restano attive: il nome segue
      il dispositivo a ogni lettura dei sensori e il trascinamento cambia solo la correzione, così il movimento
      della mano non entra nel calcolo. Si può trascinare da qualsiasi punto dello schermo, per non coprire la cima.
-     Si salva solo la direzione. */
+     Si salvano la direzione e l'inclinazione. */
   const PRESS_MS = 500, OFF_MAX = 20;
   let passoAl = null, press = null, pressed = false;           /* pressed: il "click" che segue la pressione lunga va ignorato */
   function camNote(k, vars) {
@@ -1291,8 +1299,8 @@
     if (!q) return;
     if (Math.abs(q[0] - W / 2) > W / 6) { camNote('al.center'); return; }      /* ai lati l'errore del campo visivo falserebbe il risultato */
     closeCard();
-    /* raw: correzione esatta; val: al decimo; del: spostamento in altezza del nome, solo sullo schermo */
-    al = { peak: p, raw: set.offset, val: set.offset, del: 0, ptr };
+    /* direzione: raw = correzione esatta, val = al decimo; inclinazione: rawI e valI */
+    al = { peak: p, raw: set.offset, val: set.offset, rawI: set.incl, valI: set.incl, ptr };
     $('#page-camera').classList.add('allinea');
     passoAl = App.apriPasso(() => {
       passoAl = null; al = null;
@@ -1305,14 +1313,15 @@
     clearTimeout(press && press.t); press = null;
     if (passoAl) App.chiudiPasso(passoAl);
   }
+  const alOver = () => Math.abs(al.val) > OFF_MAX || Math.abs(al.valI) > OFF_MAX;
   function renderAlign() {
-    const drag = !!al.ptr, over = Math.abs(al.val) > OFF_MAX;
+    const drag = !!al.ptr, over = alOver();
     $('#alignBar').classList.toggle('pronto', !drag);
     $('#btnAlignYes').disabled = over;
-    $('#alignMsg').textContent = drag ? G.t('al.drag') : G.t(over ? 'al.limit' : 'al.value', { v: signed(al.val) });
+    $('#alignMsg').textContent = drag ? G.t('al.drag') : G.t(over ? 'al.limit' : 'al.value', { v: signed(al.val), i: signed(al.valI) });
   }
-  const alignProj = (W, H) => camProjector(W, H, correction() - set.offset + al.raw);
-  const alignPoint = pr => pr.proj(al.peak.az, al.peak.elev + al.del);     /* dove sta adesso il nome sullo schermo */
+  const alignProj = (W, H) => camProjector(W, H, correction() - set.offset + al.raw, al.rawI);
+  const alignPoint = pr => pr.proj(al.peak.az, al.peak.elev);     /* dove sta adesso il nome sullo schermo */
   function moveAlign(x, y) {
     const W = overlay.clientWidth, H = overlay.clientHeight, pr = alignProj(W, H), q = alignPoint(pr);
     const dx = x - al.ptr.x, dy = y - al.ptr.y;
@@ -1321,7 +1330,8 @@
     const n = pr.dirAt(clamp(q[0] + dx, 0, W), clamp(q[1] + dy, 0, H));
     al.raw = wrap180(al.peak.az - n.az - (correction() - set.offset));
     al.val = Math.round(al.raw * 10) / 10 || 0;
-    al.del = n.el - al.peak.elev;
+    al.rawI = al.peak.elev - n.el;
+    al.valI = Math.round(al.rawI * 10) / 10 || 0;
     renderAlign(); requestDraw();
   }
   function drawAlign(ctx, W, H, headTrue) {
@@ -1374,9 +1384,9 @@
   overlay.addEventListener('pointercancel', alignUp);
   $('#btnAlignNo').addEventListener('click', endAlign);
   $('#btnAlignYes').addEventListener('click', () => {
-    if (!al || Math.abs(al.val) > OFF_MAX) return;
-    setOffset(al.val); endAlign();
-    camNote('al.done', { v: signed(set.offset) });
+    if (!al || alOver()) return;
+    setOffset(al.val); setIncl(al.valI); endAlign();
+    camNote('al.done', { v: signed(set.offset), i: signed(set.incl) });
   });
 
   overlay.addEventListener('click', e => {
@@ -1483,6 +1493,10 @@
   }
   window.addEventListener('resize', requestDraw);
   if (screen.orientation) screen.orientation.addEventListener('change', requestDraw);
+  /* app installata quando il manifest la teneva in verticale: la rotazione si sblocca da qui, senza reinstallarla */
+  if (screen.orientation && screen.orientation.lock && matchMedia('(display-mode: standalone)').matches) {
+    try { screen.orientation.lock('any').catch(() => { }); } catch (e) { }
+  }
 
   /* =================================================================
      SETUP
@@ -1501,6 +1515,8 @@
     $('#btnRecal').disabled = !S.ok;
     $('#rngOffset').value = set.offset;
     $('#valOffset').textContent = signed(set.offset) + '°';
+    $('#rngIncl').value = set.incl;
+    $('#valIncl').textContent = signed(set.incl) + '°';
     $('#rngFov').value = set.fov;
     $('#valFov').textContent = set.fov + '°';
     $('#notePeaksDate').textContent = st.peaksTs ? fmtDate(st.peaksTs) : '';
@@ -1539,7 +1555,8 @@
     refreshSetup();
   }));
   $('#rngOffset').addEventListener('input', e => { setOffset(parseFloat(e.target.value)); refreshSetup(); });
-  $('#btnOffsetReset').addEventListener('click', () => { setOffset(DEF.offset); refreshSetup(); });
+  $('#btnOffsetReset').addEventListener('click', () => { setOffset(DEF.offset); setIncl(DEF.incl); refreshSetup(); });
+  $('#rngIncl').addEventListener('input', e => { setIncl(parseFloat(e.target.value)); refreshSetup(); });
   $('#rngFov').addEventListener('input', e => { set.fov = parseInt(e.target.value, 10); save(); refreshSetup(); requestDraw(); });
   $('#btnFovReset').addEventListener('click', () => { set.fov = DEF.fov; save(); refreshSetup(); requestDraw(); });
   $('#btnClear').addEventListener('click', async () => {
