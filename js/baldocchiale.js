@@ -35,6 +35,9 @@
   const st = {
     page: 'panorama',
     dem: new D.DEM(),
+    zona: null,             /* dove si sono scaricati i dati: oltre 300 m da qui si ricomincia */
+    passiTs: 0,             /* ultimo ricalcolo per uno spostamento piccolo */
+    inclA: 0,               /* correzione dell'inclinazione trovata dal profilo nell'immagine (gradi) */
     base: null,             /* punto dei dati caricati: {lat, lon, ground} */
     peaksRaw: null, peaksKey: null, terrKeys: null, main: null,
     results: new Map(),     /* risultati per elevazione (0, 50, 100 …) */
@@ -312,13 +315,31 @@
     const pos = curPos();
     if (!pos) return;
     if (st.busy) { st.pending = true; return; }
-    const moved = !st.base || D.distance(pos.lat, pos.lon, st.base.lat, st.base.lon) > 300;
+    const moved = !st.base || D.distance(pos.lat, pos.lon, st.zona.lat, st.zona.lon) > 300;
     const elev = wantedElev();
-    if (!moved && st.results.has(elev)) {
+    /* spostamento piccolo: si ricalcola sotto, tenendo il disegno attuale. Una vetta a 1 km si sposta di 3 gradi ogni 50 m */
+    const passi = !moved && !st.preview && !al && st.results.has(elev) && Date.now() - st.passiTs > 5000 &&
+      D.distance(pos.lat, pos.lon, st.base.lat, st.base.lon) > Math.max(20, pos.acc || 0);
+    if (!moved && !passi && st.results.has(elev)) {
       st.res = st.results.get(elev); afterResult(); return;
     }
     st.busy = true; st.pending = false;
     try {
+      if (passi) {
+        const base = { lat: pos.lat, lon: pos.lon, ground: st.dem.at(pos.lat, pos.lon, 12) + D.EYE }, zona = st.zona;
+        const main = D.mainPeaks({ lat: pos.lat, lon: pos.lon, h: base.ground }, st.peaksRaw || [], st.dem, set.qty);
+        const obs = { lat: pos.lat, lon: pos.lon, h: base.ground + elev };
+        const horizon = await D.computeHorizon(st.dem, obs), visible = await D.computeVisible(st.dem, obs, horizon, main) || [];
+        st.passiTs = Date.now();
+        if (st.base && st.zona === zona && !al) {            /* intanto non è cambiata la zona */
+          const r = { elev, obs, horizon, visible };
+          setRange(r); st.base = base; st.main = main; st.results.clear(); st.results.set(elev, r);
+          if (st.sel) st.sel = visible.find(p => p.id === st.sel.id) || st.sel;
+          if (wantedElev() === elev) st.res = r;
+          afterResult();
+        }
+        return;
+      }
       if (moved) {
         st.base = null; st.results.clear(); st.res = null; st.main = null; closeCard();
         startPeaks(pos);                                  /* le vette arrivano in parallelo */
@@ -327,7 +348,8 @@
         });
         st.tilesTxt = '';
         if (terr.failed >= terr.total) { setStatus(G.t('st.err.tiles'), true); setProgress(null); return; }
-        st.base = { lat: pos.lat, lon: pos.lon, ground: st.dem.at(pos.lat, pos.lon, 10) + D.EYE };
+        st.base = { lat: pos.lat, lon: pos.lon, ground: st.dem.at(pos.lat, pos.lon, 12) + D.EYE };
+        st.zona = { lat: pos.lat, lon: pos.lon }; st.passiTs = Date.now(); st.inclA = 0; img.l = [];
         st.terrKeys = terr.keys;
         st.main = D.mainPeaks({ lat: pos.lat, lon: pos.lon, h: st.base.ground }, st.peaksRaw || [], st.dem, set.qty);
       }
@@ -1111,7 +1133,7 @@
   /* proiezione dalla direzione (azimut vero, angolo) al punto sullo schermo della fotocamera */
   function camProjector(W, H, corr, incl) {       /* corr, incl: correzioni di direzione e inclinazione da usare al posto di quelle attuali */
     if (corr === undefined) corr = correction();
-    if (incl === undefined) incl = set.incl;
+    if (incl === undefined) incl = set.incl + st.inclA;
     const f = focal(W, H);
     const th = S.screenAngle() * DEG, cT = Math.cos(th), sT = Math.sin(th);
     const X = S.X, Y = S.Y, Zv = S.Z;
@@ -1132,7 +1154,58 @@
       const t = [0, 1, 2].map(i => dx * X[i] + dy * Y[i] - Zv[i]);
       return { az: wrap360(Math.atan2(t[0], t[1]) / DEG), el: Math.atan2(t[2], Math.hypot(t[0], t[1])) / DEG };
     };
-    return { proj, dirAt, f, corr };
+    return { proj, dirAt, f, corr, incl };
+  }
+  /* ---------- Misure sull'immagine (js/immagine.js) ----------
+     Solo a telefono quasi fermo, così il ritardo della fotocamera non conta. Cinque volte al secondo la deriva, circa due il profilo */
+  const IMG_LATO = 320, IMG_VEL = 3;         /* lato lungo del fotogramma (pixel); gradi al secondo */
+  const img = { t: 0, mosso: 0, tp: 0, rif: null, somma: 0, l: [], ok: -1e9, cv: null, ctx: null };
+  function fotogramma(W, H) {
+    const s = IMG_LATO / Math.max(W, H), w = Math.round(W * s), h = Math.round(H * s), vw = video.videoWidth, vh = video.videoHeight;
+    if (!img.cv) { img.cv = document.createElement('canvas'); img.ctx = img.cv.getContext('2d', { willReadFrequently: true }); }
+    if (img.cv.width !== w || img.cv.height !== h) { img.cv.width = w; img.cv.height = h; img.rif = null; }
+    const k = Math.max(w / vw, h / vh);
+    img.ctx.drawImage(video, (w - vw * k) / 2, (h - vh * k) / 2, vw * k, vh * k);
+    return { w, h, d: img.ctx.getImageData(0, 0, w, h).data };
+  }
+  function misuraImmagine(t) {
+    if (!S.ok || S.scarto === null || al || cal.on || !st.camStream || !video.videoWidth || video.readyState < 2) { img.rif = null; return; }
+    if (S.vel > IMG_VEL) { img.mosso = t; return; }
+    if (t - img.mosso < 400) return;
+    const W = overlay.clientWidth, H = overlay.clientHeight; if (!W || !H) return;
+    const f = fotogramma(W, H), kx = f.w / W, ky = f.h / H;
+    const scala = C => ({
+      proj: (a, e) => { const q = C.proj(a, e); return q && [q[0] * kx, q[1] * ky]; },
+      dirAt: (x, y) => C.dirAt(x / kx, y / ky)
+    });
+    /* deriva: non in movimento (funivia, auto), dove anche i punti lontani si spostano davvero */
+    const P0 = scala(camProjector(W, H, 0, 0));
+    if (S.pos && S.pos.vel > 1) img.rif = null;
+    else {
+      if (img.rif) {
+        const c = S.corretta(); img.rif.forEach(p => { p.dir.az -= c - img.somma; }); img.somma = c;      /* correzioni della bussola nel frattempo */
+        const m = G.immagine.deriva(img.rif, f, P0);
+        if (m === null || Math.abs(m) > 1.5) img.rif = null; else S.deriva(clamp(m * 0.5, -0.1, 0.1));
+      }
+      if (!img.rif) { const r = G.immagine.punti(f, P0); img.somma = S.corretta(); img.rif = r.length >= 8 ? r : null; }
+    }
+    /* profilo: tre misure concordi prima di crederci */
+    if (t - img.tp < 500 || !st.res || st.res.elev !== 0) return;
+    img.tp = t;
+    const C = camProjector(W, H), P1 = scala(C), az0 = wrap360(C.dirAt(W / 2, H / 2).az + C.corr);
+    const el0 = C.dirAt(W / 2, H / 2).el + C.incl, a = C.proj(az0 - 1, el0), b = C.proj(az0 + 1, el0);
+    if (!a || !b || Math.abs(el0) > 25) return;
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = Math.abs(b[0] - a[0]) / L, uy = Math.abs(b[1] - a[1]) / L;
+    const mezzo = Math.atan(Math.min(W / 2 / (ux || 1e-9), H / 2 / (uy || 1e-9)) / C.f) / DEG;
+    const r = G.immagine.profilo(f, P1.proj, st.res.horizon, az0, mezzo);
+    while (img.l.length && t - img.l[0].t > 8000) img.l.shift();
+    if (!r) return;
+    img.l.push({ t, v: r.az + S.corretta(), e: st.inclA - r.el });
+    const u = img.l.slice(-3); if (u.length < 3) return;
+    const ds = u.map(x => wrap180(x.v - u[0].v)), es = u.map(x => x.e), dist = l => Math.max(...l) - Math.min(...l), med = l => l.slice().sort((p, q) => p - q)[1];
+    if (dist(ds) > 0.8 || dist(es) > 0.8) return;
+    if (!S.misura(wrap180(u[0].v + med(ds) - S.corretta()), 0.6)) return;
+    st.inclA += (med(es) - st.inclA) * 0.5; img.ok = t; requestDraw();
   }
   /* linea del cielo sopra la fotocamera */
   function drawProfile(ctx, hor, proj, headTrue, span) {
@@ -1178,9 +1251,10 @@
     st.camRects = []; st.camDots = [];
     const hud = $('#camHud');
     if (!S.ok) { hud.textContent = '—'; return; }
-    const v = S.view(), off = al ? al.val : set.offset, inc = al ? al.valI : set.incl, pitch = v.pitch + inc;
+    const v = S.view(), off = al ? al.val : set.offset, inc = al ? al.valI : set.incl, pitch = v.pitch + inc + (al ? 0 : st.inclA);
     const headTrue = wrap360(v.heading + correction() - set.offset + off);
-    hud.textContent = G.dir16(headTrue) + ' ' + G.num(headTrue, 0) + '° · ' + signed(pitch) + '°' + corrTxt(off, inc);
+    hud.textContent = G.dir16(headTrue) + ' ' + G.num(headTrue, 0) + '° · ' + signed(pitch) + '°' + corrTxt(off, inc) +
+      (!al && performance.now() - img.ok < 10000 ? ' · ' + G.t('st.prof') : '');
     if (al) { drawAlign(ctx, W, H, headTrue); return; }
     const { placed, items } = drawCamLayer(ctx, W, H, 48);
     st.camRects = placed.map(p => ({ x: p.x, y: p.y, w: p.w, h: p.h, peak: p.it.peak }));
@@ -1252,7 +1326,7 @@
     const p = curPos();
     if (p) lines.push(p.lat.toFixed(5) + ', ' + p.lon.toFixed(5));
     if (st.base) lines.push(G.t('st.alt', { m: G.num(Math.round(st.base.ground - D.EYE)) }));
-    if (v) lines.push(G.dir16(headTrue) + ' ' + G.num(headTrue, 0) + '° · ' + signed(v.pitch + set.incl) + '°');
+    if (v) lines.push(G.dir16(headTrue) + ' ' + G.num(headTrue, 0) + '° · ' + signed(v.pitch + set.incl + st.inclA) + '°');
     ctx.font = '12px system-ui, sans-serif'; ctx.fillStyle = '#ffffff';
     ctx.shadowColor = 'rgba(0,0,0,.8)'; ctx.shadowBlur = 4;
     lines.forEach((t, k) => ctx.fillText(t, 16, 56 + k * 16));
@@ -1300,7 +1374,7 @@
     if (Math.abs(q[0] - W / 2) > W / 6) { camNote('al.center'); return; }      /* ai lati l'errore del campo visivo falserebbe il risultato */
     closeCard();
     /* direzione: raw = correzione esatta, val = al decimo; inclinazione: rawI e valI */
-    al = { peak: p, raw: set.offset, val: set.offset, rawI: set.incl, valI: set.incl, ptr };
+    al = { peak: p, raw: set.offset, val: set.offset, rawI: set.incl + st.inclA, valI: Math.round((set.incl + st.inclA) * 10) / 10 || 0, ptr };
     $('#page-camera').classList.add('allinea');
     passoAl = App.apriPasso(() => {
       passoAl = null; al = null;
@@ -1385,7 +1459,7 @@
   $('#btnAlignNo').addEventListener('click', endAlign);
   $('#btnAlignYes').addEventListener('click', () => {
     if (!al || alOver()) return;
-    setOffset(al.val); setIncl(al.valI); endAlign();
+    setOffset(al.val); setIncl(al.valI); st.inclA = 0; S.blocca(); img.l = []; img.ok = -1e9; endAlign();
     camNote('al.done', { v: signed(set.offset), i: signed(set.incl) });
   });
 
@@ -1421,6 +1495,7 @@
     cal.l.forEach((x, i) => { sxy += (x.w - mw) * (y[i] - my); sxx += (x.w - mw) * (x.w - mw); });
     const rit = clamp(sxy / sxx, -0.15, 0.15);              /* secondi */
     const v = cal.l.map((x, i) => y[i] - rit * x.w).sort((p, q) => p - q);
+    cal.med = cal.l[0].v + v[N >> 1];
     return (v[Math.round((N - 1) * 0.9)] - v[Math.round((N - 1) * 0.1)]) / 2;
   }
   function calibra() {
@@ -1442,6 +1517,7 @@
       $('#calFill').style.width = f + '%'; $('#calBar').setAttribute('aria-valuenow', f);
       if (ok) {
         cal.done = true;
+        if (giro) { S.riparti(cal.med); img.l = []; }      /* la bussola vale quanto la media di tutte le posizioni, non quanto l'ultima lettura */
         $('#calText').textContent = giro ? G.t('cal.done', { v: G.num(Math.max(sc, 0.1), 1) }) : G.t('cal.moved');
         const fine = cal.fine = {}; setTimeout(() => { if (cal.fine === fine) endCalib(); }, 2000);
       } else if (mov >= 1 && sc !== null) $('#calText').textContent = G.t('cal.unstable');
@@ -1485,6 +1561,7 @@
       if ((S.stamp !== lastStamp || drawReq) && t - lastDraw > pausa) {
         lastStamp = S.stamp; drawReq = false; lastDraw = t; disegna(drawCam);
       }
+      if (t - img.t > 200) { img.t = t; misuraImmagine(t); }
       const m = $('#camMsg');
       const ready = st.res && st.res.elev === 0;
       if (st.camStream && !ready && m.textContent !== G.t('cam.loading')) m.textContent = G.t('cam.loading');
@@ -1560,7 +1637,7 @@
     refreshSetup();
   }));
   $('#rngOffset').addEventListener('input', e => { setOffset(parseFloat(e.target.value)); refreshSetup(); });
-  $('#btnOffsetReset').addEventListener('click', () => { setOffset(DEF.offset); setIncl(DEF.incl); refreshSetup(); });
+  $('#btnOffsetReset').addEventListener('click', () => { setOffset(DEF.offset); setIncl(DEF.incl); st.inclA = 0; refreshSetup(); });
   $('#rngIncl').addEventListener('input', e => { setIncl(parseFloat(e.target.value)); refreshSetup(); });
   ['#rngFov', '#camFov'].forEach(q => $(q).addEventListener('input', e => setFov(parseInt(e.target.value, 10))));
   $('#btnFovReset').addEventListener('click', () => setFov(DEF.fov));

@@ -3,9 +3,17 @@
    Orientamento del telefono (bussola + inclinazione) e posizione GPS.
    L'orientamento si calcola qui, unendo i sensori:
    - giroscopio: ogni rotazione, subito e senza scatti;
+   - orientamento relativo del sistema (giroscopio e accelerometro già
+     uniti e compensati dal telefono, senza bussola): toglie la deriva del
+     giroscopio;
    - accelerometro (livella): la verticale, quindi l'orizzonte;
-   - bussola: SOLO la direzione. La sua inclinazione non si usa, perché con
-     disturbi magnetici può inclinare tutto l'orizzonte.
+   - bussola: SOLO la direzione, come media di tutte le letture. La sua
+     inclinazione non si usa, perché con disturbi magnetici può inclinare
+     tutto l'orizzonte;
+   - immagine della fotocamera (js/immagine.js): deriva residua e confronto
+     col profilo delle montagne.
+   Regola: a telefono fermo la direzione non cambia. La correzione della
+   bussola si applica solo mentre il telefono gira, in proporzione.
    Se manca il giroscopio o l'accelerometro si usa quello che c'è.
    Gli assi del telefono sono espressi nel sistema Est-Nord-Alto
    riferito al nord MAGNETICO; la correzione verso il nord vero
@@ -27,6 +35,7 @@ window.BALDOCCHIALE = window.BALDOCCHIALE || {};
     posError: null,
     onPos: null,
     velZ: 0,              /* velocità di rotazione attorno alla verticale, gradi al secondo */
+    vel: 0,               /* velocità di rotazione netta (senza il tremolio della mano), gradi al secondo */
     scarto: null          /* direzione della bussola meno quella del solo giroscopio, gradi: se la bussola è calibrata resta costante */
   };
   let iosOffset = null;   /* differenza tra alpha di iOS e il nord */
@@ -67,7 +76,14 @@ window.BALDOCCHIALE = window.BALDOCCHIALE || {};
   /* ---------- Unione dei sensori ----------
      Costanti di tempo in secondi: più sono alte, più conta il giroscopio e meno il tremolio degli altri due */
   const IOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  const T_LIV = 1, T_BUS = 4, T_BUS_FERMO = 15, T_AVVIO = 0.15, AVVIO = 1;
+  const T_LIV = 1, T_BUS = 4, T_AVVIO = 0.15, AVVIO = 1;
+  const ASSESTA = 4;                       /* secondi dopo l'avvio in cui la correzione si applica anche da fermi */
+  /* stima della correzione di direzione (filtro di Kalman): err = correzione mancante, P = sua varianza (gradi al quadrato) */
+  const P_AVVIO = 400, P_DERIVA = 0.002;   /* deriva del riferimento: gradi al quadrato al secondo */
+  const R_BUS = 500;                       /* bussola: 10 gradi di errore, che resta simile per circa 5 secondi */
+  const GIRO_MIN = 4, GIRO_QUOTA = 0.12;   /* sotto GIRO_MIN gradi al secondo non si corregge; sopra, al massimo 12 gradi ogni 100 ruotati */
+  let err = 0, P = P_AVVIO, tCmp = 0, tLontana = 0, libero = 0, bloccata = false;
+  let wLP = [0, 0, 0], dRel = null, relRif = null;
   const GRAV = 9.81;
   let tMot = -1e9, tEv = null, avvio = 0, dYaw = null, somma = 0, haGiro = false;      /* dYaw: correzione di direzione ancora da applicare (radianti) */
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -85,12 +101,49 @@ window.BALDOCCHIALE = window.BALDOCCHIALE || {};
     const e = (r, c) => m.X[r] * S.X[c] + m.Y[r] * S.Y[c] + m.Z[r] * S.Z[c];
     dYaw = Math.atan2(e(1, 0) - e(0, 1), e(0, 0) + e(1, 1));
     S.scarto = haGiro ? (somma + dYaw) / DEG : null;
+    /* ogni lettura entra nella media. Durante le rotazioni veloci no: la bussola arriva in ritardo */
+    const now = performance.now(), dt = Math.min(0.2, (now - tCmp) / 1000); tCmp = now;
+    if (!haGiro || avvio < AVVIO || Math.abs(S.velZ) > 60) return;
+    const inn = gira(dYaw / DEG - err), a = Math.abs(inn);
+    /* lettura molto diversa dalla media: disturbo magnetico, conta meno. Se resta così a lungo era sbagliata la media */
+    if (a < 20) tLontana = now;
+    else if (!bloccata && now - tLontana > 6000) { P = P_AVVIO; tLontana = now; }
+    const K = P * dt / (R_BUS + P * dt) * (P > 200 ? 1 : Math.min(1, 6 / (a || 1)));
+    err = gira(err + K * inn); P *= 1 - K;
   }
+  const gira = a => ((a + 540) % 360 + 360) % 360 - 180;
+  /* orientamento relativo del sistema: quanto il giroscopio integrato qui si è scostato da quello compensato dal telefono */
+  function relativo(m) {
+    if (!S.ok || avvio < AVVIO || S.vel > 20) { dRel = null; return; }
+    const e = (r, c) => m.X[r] * S.X[c] + m.Y[r] * S.Y[c] + m.Z[r] * S.Z[c];
+    const k = Math.atan2(e(1, 0) - e(0, 1), e(0, 0) + e(1, 1)) + somma;
+    if (relRif === null) relRif = k;
+    let d = gira((k - relRif) / DEG);
+    if (Math.abs(d) > 8) { relRif = k; d = 0; }          /* il riferimento è ripartito da un altro zero */
+    dRel = d;
+  }
+  /* rotazione attorno alla verticale, in gradi (positiva = antioraria vista dall'alto, come alpha) */
+  function gradi(q) { ruota([0, 0, 1], q * DEG); }
+  /* correzioni di direzione applicate finora, in gradi */
+  S.corretta = () => somma / DEG;
+  /* dall'immagine: deriva residua. Non è una correzione della bussola, quindi si sposta anche il riferimento relativo */
+  S.deriva = function (q) { gradi(q); if (relRif !== null) relRif -= q * DEG; if (dYaw !== null) dYaw -= q * DEG; };
+  /* dall'immagine: errore di direzione misurato sul profilo delle montagne, con la sua incertezza (gradi). Si applica anche da fermi */
+  S.misura = function (q, sigma) {
+    if (bloccata || !haGiro) return false;
+    const K = P / (P + sigma * sigma);
+    err = gira(err + K * gira(q - err)); P *= 1 - K; libero = performance.now() + 2500;
+    return true;
+  };
+  /* allineamento fatto a mano: la direzione attuale è quella giusta, la bussola non la cambia più fino alla prossima ripartenza */
+  S.blocca = function () { err = 0; P = 0.1; bloccata = true; libero = 0; };
+  /* bussola appena calibrata: si riparte dalla media delle letture fatte in tutte le posizioni (stesso valore di "scarto") */
+  S.riparti = function (scarto) { err = gira(scarto - somma / DEG); P = 25; bloccata = false; libero = performance.now() + 4000; };
   function onMotion(e) {
     const g = e.accelerationIncludingGravity, r = e.rotationRate;
     if (!g || g.x === null || g.x === undefined || !isFinite(g.x + g.y + g.z)) return;
     const now = performance.now(), t = e.timeStamp || now;
-    if (now - tMot > 500) { avvio = 0; tEv = null; clearTimeout(tFine); }      /* primo dato, o ripresa dopo una pausa */
+    if (now - tMot > 500) { avvio = 0; tEv = null; clearTimeout(tFine); err = 0; P = P_AVVIO; bloccata = false; relRif = dRel = null; }      /* primo dato, o ripresa dopo una pausa */
     tMot = now;
     const dt = tEv === null ? 0 : Math.max(0, Math.min(0.1, (t - tEv) / 1000)); tEv = t;
     if (!S.ok || !dt) return;
@@ -102,6 +155,8 @@ window.BALDOCCHIALE = window.BALDOCCHIALE || {};
     if (giro) {
       const w = [0, 1, 2].map(i => (r.alpha * S.X[i] + r.beta * S.Y[i] + r.gamma * S.Z[i]) * DEG);
       vel = Math.hypot(w[0], w[1], w[2]); velZ = w[2] / DEG;
+      const kl = 1 - Math.exp(-dt / 0.4); wLP = wLP.map((o, i) => o + (w[i] / DEG - o) * kl);
+      S.vel = Math.hypot(wLP[0], wLP[1], wLP[2]);
       if (vel > 1e-6) ruota([w[0] / vel, w[1] / vel, w[2] / vel], vel * dt);
     }
     const veloce = !giro || avvio < AVVIO;                    /* si parte già sui valori misurati */
@@ -113,12 +168,21 @@ window.BALDOCCHIALE = window.BALDOCCHIALE || {};
       const n = [u[1], -u[0], 0], sn = Math.hypot(n[0], n[1]);
       if (sn > 1e-6) ruota([n[0] / sn, n[1] / sn, 0], Math.atan2(sn, u[2]) * (1 - Math.exp(-dt / (veloce ? T_AVVIO : T_LIV))) * peso);
     }
-    /* 3. bussola: solo attorno alla verticale. A telefono fermo ancora più lenta, così il disegno non si muove da solo */
-    if (dYaw !== null) {
-      const err = Math.abs(dYaw) / DEG;
-      const tau = veloce ? T_AVVIO : err > 15 ? 1 : vel < 0.5 * DEG && err < 3 ? T_BUS_FERMO : T_BUS;
-      const q = dYaw * (1 - Math.exp(-dt / tau));
-      ruota([0, 0, 1], q); dYaw -= q; somma += q;
+    /* 3. deriva del giroscopio: si toglie col riferimento relativo del sistema */
+    if (giro && dRel) {
+      const q = Math.max(-dt, Math.min(dt, dRel * (1 - Math.exp(-dt / 2))));      /* al massimo 1 grado al secondo */
+      gradi(q); dRel -= q; if (dYaw !== null) dYaw -= q * DEG;      /* err non cambia: la deriva non c'entra con la bussola */
+    }
+    /* 4. direzione: solo attorno alla verticale */
+    if (veloce) {
+      if (dYaw !== null) { const q = dYaw * (1 - Math.exp(-dt / (giro ? T_AVVIO : T_BUS))); ruota([0, 0, 1], q); dYaw -= q; somma += q; }
+      err = 0;
+    } else {
+      P = Math.min(P_AVVIO, P + P_DERIVA * dt);
+      const aperta = avvio < ASSESTA || now < libero, vz = Math.abs(wLP[2]);
+      let q = err * (1 - Math.exp(-dt / 0.7));
+      if (!aperta) { const mx = vz > GIRO_MIN ? GIRO_QUOTA * vz * dt : 0; q = Math.max(-mx, Math.min(mx, q)); }
+      if (q) { gradi(q); err -= q; somma += q * DEG; if (dYaw !== null) dYaw -= q * DEG; }
     }
     S.velZ = velZ; S.stamp = now;
   }
@@ -132,6 +196,7 @@ window.BALDOCCHIALE = window.BALDOCCHIALE || {};
      A telefono in piano la bussola indica il lato alto del telefono:
      da lì si ricava (e si aggiorna) lo scostamento tra alpha e il nord. */
   function onIOS(e) {
+    if (e.alpha !== null && e.alpha !== undefined) relativo(matrix(e.alpha, e.beta || 0, e.gamma || 0));      /* alpha di iOS è già relativo, senza bussola */
     if (e.alpha === null || e.webkitCompassHeading === undefined || e.webkitCompassHeading === null) return;
     const b = e.beta || 0, g = e.gamma || 0;
     const m0 = matrix(e.alpha, b, g);
@@ -167,6 +232,9 @@ window.BALDOCCHIALE = window.BALDOCCHIALE || {};
     window.addEventListener('devicemotion', onMotion);
     if ('ondeviceorientationabsolute' in window) {
       window.addEventListener('deviceorientationabsolute', onAbsolute);
+      window.addEventListener('deviceorientation', e => {
+        if (!e.absolute && e.alpha !== null && e.alpha !== undefined) relativo(matrix(e.alpha, e.beta || 0, e.gamma || 0));
+      });
     } else {
       window.addEventListener('deviceorientation', onRelative);
     }
@@ -215,7 +283,7 @@ window.BALDOCCHIALE = window.BALDOCCHIALE || {};
     if (watchId !== null) { try { navigator.geolocation.clearWatch(watchId); } catch (e) { } watchId = null; }
     watchId = navigator.geolocation.watchPosition(p => {
       S.posError = null;
-      S.pos = { lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy, alt: p.coords.altitude, ts: p.timestamp };
+      S.pos = { lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy, alt: p.coords.altitude, vel: p.coords.speed, ts: p.timestamp };
       S.onPos && S.onPos(S.pos);
     }, err => {
       S.posError = err.code;

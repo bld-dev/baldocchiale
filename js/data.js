@@ -1,6 +1,6 @@
 /* =====================================================================
    il baldOcchiale — data.js
-   Geometria, cache (IndexedDB), terreno (AWS Terrain Tiles a tre
+   Geometria, cache (IndexedDB), terreno (AWS Terrain Tiles a quattro
    dettagli), vette (OpenStreetMap / Overpass), vette principali,
    orizzonte con fasce e creste, visibilità.
    ===================================================================== */
@@ -55,9 +55,10 @@ window.BALDOCCHIALE = window.BALDOCCHIALE || {};
   const EYE = 1.7;                 /* altezza degli occhi sul terreno (m) */
   const MAXD = 250000;             /* distanza massima calcolata (limite tecnico) */
   const FETCH_R = 260000;          /* raggio scaricato: 250 km + 10 km di margine */
-  /* terreno a tre dettagli: ~76 m fino a 60 km, ~150 m fino a 150 km, ~300 m oltre */
-  const LEVELS = [{ z: 10, r: 62000 }, { z: 9, r: 152000 }, { z: 8, r: FETCH_R }];
-  function zFor(d) { return d < 60000 ? 10 : d < 150000 ? 9 : 8; }
+  /* terreno a quattro dettagli, a 46° di latitudine: ~27 m fino a 8 km, ~106 m fino a 60 km, ~210 m fino a 150 km, ~425 m oltre.
+     I raggi scaricati hanno almeno 1 km di margine: se ti sposti di poco non si riscarica niente */
+  const LEVELS = [{ z: 12, r: 9000 }, { z: 10, r: 62000 }, { z: 9, r: 152000 }, { z: 8, r: FETCH_R }];
+  function zFor(d) { return d < 8000 ? 12 : d < 60000 ? 10 : d < 150000 ? 9 : 8; }
   /* vette principali: oltre 30 km solo la più alta entro 1 km, oltre 80 km entro 3 km */
   const MAIN = [{ d: 30000, r: 1000 }, { d: 80000, r: 3000 }];
   const NBUCKET = 12;              /* fasce di colore per distanza */
@@ -208,8 +209,8 @@ window.BALDOCCHIALE = window.BALDOCCHIALE || {};
     return out;
   }
 
-  /* ---------- Terreno a tre dettagli ---------- */
-  const tkey = (z, x, y) => (z << 20) | (x << 10) | y;
+  /* ---------- Terreno a quattro dettagli ---------- */
+  const tkey = (z, x, y) => (z << 24) | (x << 12) | y;
   class DEM {
     constructor() { this.tiles = new Map(); this.hmax = 0; }
     has(z, x, y) { return this.tiles.has(tkey(z, x, y)); }
@@ -227,6 +228,8 @@ window.BALDOCCHIALE = window.BALDOCCHIALE || {};
     atZ(z, px, py) {
       const fx = px - 0.5, fy = py - 0.5;
       const ix = Math.floor(fx), iy = Math.floor(fy);
+      /* manca il dettaglio fine (Preferiti scaricati prima, niente rete): si usa quello dopo */
+      if (z === 12 && !(this.has(z, ix >> 8, iy >> 8) && this.has(z, (ix + 1) >> 8, (iy + 1) >> 8))) return this.atZ(10, px / 4, py / 4);
       const ax = fx - ix, ay = fy - iy;
       const a = this.pix(z, ix, iy), b = this.pix(z, ix + 1, iy);
       const c = this.pix(z, ix, iy + 1), d = this.pix(z, ix + 1, iy + 1);
@@ -235,7 +238,7 @@ window.BALDOCCHIALE = window.BALDOCCHIALE || {};
     at(lat, lon, z) { z = z || 10; const m = merc(lat, lon, z); return this.atZ(z, m[0], m[1]); }
   }
 
-  /* Scarica (o legge dalla cache) tutte le tile della zona, ai tre dettagli */
+  /* Scarica (o legge dalla cache) tutte le tile della zona, ai quattro dettagli */
   async function loadTerrain(dem, lat, lon, onProgress) {
     await loadLocalIndex();
     const list = tileList(lat, lon);
@@ -716,7 +719,9 @@ window.BALDOCCHIALE = window.BALDOCCHIALE || {};
         if (es[i] > obs.h + drop(dd2[i]) + rP * dd2[i] + 5) { visible = false; break; }
       }
       if (visible) {
-        const elev = Math.atan(rP) / DEG;
+        /* vicino, l'altezza del nome si calcola con l'altitudine di OpenStreetMap: pochi metri contano e il modello smussa le cime */
+        const ele = d < 8000 && q.eleOsm !== null && Math.abs(q.eleOsm - q.eleDem) < 60 ? q.eleOsm : eleT;
+        const elev = Math.atan((ele - obs.h - drop(d)) / d) / DEG;
         /* "sul profilo o vicino": entro 0,3° dalla linea del cielo */
         const fi = az / AZ_STEP, f0 = Math.floor(fi), t = fi - f0;
         const sky = hor.far[f0 % AZ_N] * (1 - t) + hor.far[(f0 + 1) % AZ_N] * t;
