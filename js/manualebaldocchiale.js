@@ -17,7 +17,7 @@
    Nei testi si puo' usare <b>...</b> per i nomi dei pulsanti. */
 window.MANUALE = {
     tool: 'il baldOcchiale',
-    versione: '1.01.045',
+    versione: '1.01.047',
 
     presentazione: {
         titolo: [`Che montagna è quella?`, `Which mountain is that?`],
