@@ -10,12 +10,12 @@
 <meta name="apple-mobile-web-app-title" content="il baldOcchiale">
 <title>il baldOcchiale</title>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/svg+xml" href="img/icon.svg?v=1.01.049">
-<link rel="apple-touch-icon" href="img/icon-180.png?v=1.01.049">
-<link rel="stylesheet" href="css/baldocchiale.css?v=1.01.049">
-<link rel="stylesheet" href="css/sky.css?v=1.01.049">
-<script src="js/config.js?v=1.01.049"></script>
-<script src="js/comune.js?v=1.01.049"></script>
+<link rel="icon" type="image/svg+xml" href="img/icon.svg?v=1.01.051">
+<link rel="apple-touch-icon" href="img/icon-180.png?v=1.01.051">
+<link rel="stylesheet" href="css/baldocchiale.css?v=1.01.051">
+<link rel="stylesheet" href="css/sky.css?v=1.01.051">
+<script src="js/config.js?v=1.01.051"></script>
+<script src="js/comune.js?v=1.01.051"></script>
 </head>
 <body>
 
@@ -114,6 +114,14 @@
       <canvas id="overlay"></canvas>
       <div class="camhud" id="camHud"></div>
       <div class="cammsg" id="camMsg"></div>
+      <!-- campo visivo, in verticale, dal lato scelto in Setup ("Posizione dei controlli") -->
+      <div class="ctlgrp fovctl">
+        <div class="zoombox fovbox">
+          <span class="zval" id="camFovVal"></span>
+          <div class="fovslitta"><input type="range" id="camFov" min="40" max="90" step="1" aria-orientation="vertical"></div>
+        </div>
+        <div class="ctllabel due" data-i18n="ctl.fov"></div>
+      </div>
       <button class="shotbtn" id="btnShot" aria-label="Scatta"><span></span></button>
       <div class="camflash" id="camFlash"></div>
       <!-- allineamento su una vetta (pressione lunga sul nome) -->
@@ -343,12 +351,12 @@
   </div>
 </div>
 
-<script src="js/chiusura.js?v=1.01.049"></script>
-<script src="js/splash.js?v=1.01.049"></script>
-<script src="js/i18n.js?v=1.01.049"></script>
-<script src="js/data.js?v=1.01.049"></script>
-<script src="js/declinazione.js?v=1.01.049"></script>
-<script src="js/sensors.js?v=1.01.049"></script>
-<script src="js/baldocchiale.js?v=1.01.049"></script>
+<script src="js/chiusura.js?v=1.01.051"></script>
+<script src="js/splash.js?v=1.01.051"></script>
+<script src="js/i18n.js?v=1.01.051"></script>
+<script src="js/data.js?v=1.01.051"></script>
+<script src="js/declinazione.js?v=1.01.051"></script>
+<script src="js/sensors.js?v=1.01.051"></script>
+<script src="js/baldocchiale.js?v=1.01.051"></script>
 </body>
 </html>

@@ -254,6 +254,15 @@ body.in-setup .setup { padding-bottom: calc(20px + env(safe-area-inset-bottom));
 .alignbar.pronto .dlgbtns { display: flex; }
 #page-camera.allinea .alignbar { display: block; }
 #page-camera.allinea .cammsg, #page-camera.allinea .shotbtn { display: none; }
+/* campo visivo: cursore girato in verticale, in alto il valore più grande */
+.fovctl { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); z-index: 6; }
+#page-camera.a-sx .fovctl { right: auto; left: 4px; }
+#page-camera.allinea .fovctl { display: none; }
+.fovbox { width: 44px; margin-top: 0; padding: 10px 0 8px; }
+.fovbox .zval { color: var(--txt); font-variant-numeric: tabular-nums; }
+.fovslitta { position: relative; width: 44px; height: 170px; }
+.fovslitta input { position: absolute; left: 50%; top: 50%; width: 160px; height: 44px; margin: 0; transform: translate(-50%, -50%) rotate(-90deg); touch-action: none; cursor: pointer; }
+.fovctl .ctllabel { color: #fff; text-shadow: 0 0 3px #000, 0 0 6px #000; }
 /* pulsante di scatto */
 .shotbtn {
   position: absolute; left: 50%; bottom: 64px; transform: translateX(-50%); z-index: 6;

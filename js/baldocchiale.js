@@ -1083,7 +1083,7 @@
   const video = $('#video'), overlay = $('#overlay');
   async function startCamera() {
     if (st.camStream) return;
-    $('#camMsg').textContent = G.t('cam.hint');
+    $('#camMsg').textContent = '';
     try {
       st.camStream = await navigator.mediaDevices.getUserMedia({
         audio: false,
@@ -1233,7 +1233,7 @@
   }
   async function takePhoto() {
     const vw = video.videoWidth, vh = video.videoHeight;
-    if (!st.camStream || !vw || !vh) { $('#camMsg').textContent = G.t('shot.nocam'); return; }
+    if (!st.camStream || !vw || !vh) { camNote('shot.nocam'); return; }
     const W = overlay.clientWidth, H = overlay.clientHeight;
     /* stessa inquadratura dello schermo (video "a riempire"), alla risoluzione della fotocamera */
     const sc = Math.max(W / vw, H / vh), F = Math.min(1 / sc, 4);
@@ -1258,7 +1258,7 @@
     lines.forEach((t, k) => ctx.fillText(t, 16, 56 + k * 16));
     ctx.shadowBlur = 0;
     const blob = await new Promise(res => cv.toBlob(res, 'image/jpeg', 0.92));
-    if (!blob) { $('#camMsg').textContent = G.t('shot.err'); return; }
+    if (!blob) { camNote('shot.err'); return; }
     const d = new Date(), z = n => String(n).padStart(2, '0');
     const name = 'il-baldocchiale-' + d.getFullYear() + z(d.getMonth() + 1) + z(d.getDate()) + '-' + z(d.getHours()) + z(d.getMinutes()) + z(d.getSeconds()) + '.jpg';
     flash();
@@ -1266,14 +1266,14 @@
     const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     const file = typeof File === 'function' ? new File([blob], name, { type: 'image/jpeg' }) : null;
     if (ios && file && navigator.canShare && navigator.canShare({ files: [file] })) {
-      try { await navigator.share({ files: [file], title: 'il baldOcchiale' }); $('#camMsg').textContent = G.t('shot.ok'); return; }
+      try { await navigator.share({ files: [file], title: 'il baldOcchiale' }); camNote('shot.ok'); return; }
       catch (e) { if (e && e.name === 'AbortError') return; }
     }
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = name;
     document.body.appendChild(a); a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
-    $('#camMsg').textContent = G.t('shot.ok');
+    camNote('shot.ok');
   }
   function flash() {
     const f = $('#camFlash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on');
@@ -1290,7 +1290,7 @@
   function camNote(k, vars) {
     const m = $('#camMsg'), t = G.t(k, vars);
     m.textContent = t;
-    setTimeout(() => { if (m.textContent === t) m.textContent = G.t('cam.hint'); }, 5000);
+    setTimeout(() => { if (m.textContent === t) m.textContent = ''; }, 5000);
   }
   function startAlign(p, ptr) {
     if (!S.ok || !st.camStream || !video.videoWidth) return;
@@ -1488,7 +1488,7 @@
       const m = $('#camMsg');
       const ready = st.res && st.res.elev === 0;
       if (st.camStream && !ready && m.textContent !== G.t('cam.loading')) m.textContent = G.t('cam.loading');
-      else if (st.camStream && ready && m.textContent === G.t('cam.loading')) m.textContent = G.t('cam.hint');
+      else if (st.camStream && ready && m.textContent === G.t('cam.loading')) m.textContent = '';
     }
   }
   window.addEventListener('resize', requestDraw);
@@ -1517,8 +1517,7 @@
     $('#valOffset').textContent = signed(set.offset) + '°';
     $('#rngIncl').value = set.incl;
     $('#valIncl').textContent = signed(set.incl) + '°';
-    $('#rngFov').value = set.fov;
-    $('#valFov').textContent = set.fov + '°';
+    renderFov();
     $('#notePeaksDate').textContent = st.peaksTs ? fmtDate(st.peaksTs) : '';
     const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
     const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
@@ -1540,8 +1539,14 @@
     if (s.offsetHeight) $('.panowrap').style.setProperty('--ctl-top', s.offsetTop + s.offsetHeight + 8 + 'px');
     fitFind();
   }).observe($('#statusPano'));
-  /* lato dei controlli del Panorama */
-  function renderLato() { $('.panowrap').classList.toggle('a-sx', set.lato === 'sx'); }
+  /* lato dei controlli del Panorama e della Fotocamera */
+  function renderLato() { ['.panowrap', '#page-camera'].forEach(q => $(q).classList.toggle('a-sx', set.lato === 'sx')); }
+  /* campo visivo: lo stesso valore nel cursore della Fotocamera e in quello del Setup */
+  function renderFov() {
+    ['#rngFov', '#camFov'].forEach(q => { $(q).value = set.fov; });
+    ['#valFov', '#camFovVal'].forEach(q => { $(q).textContent = set.fov + '°'; });
+  }
+  function setFov(v) { set.fov = v; save(); renderFov(); requestDraw(); }
   document.querySelectorAll('#segLato button').forEach(b => b.addEventListener('click', () => { set.lato = b.dataset.v; save(); renderLato(); refreshSetup(); }));
   document.querySelectorAll('#segQty button').forEach(b => b.addEventListener('click', () => {
     const v = parseFloat(b.dataset.v);
@@ -1557,8 +1562,9 @@
   $('#rngOffset').addEventListener('input', e => { setOffset(parseFloat(e.target.value)); refreshSetup(); });
   $('#btnOffsetReset').addEventListener('click', () => { setOffset(DEF.offset); setIncl(DEF.incl); refreshSetup(); });
   $('#rngIncl').addEventListener('input', e => { setIncl(parseFloat(e.target.value)); refreshSetup(); });
-  $('#rngFov').addEventListener('input', e => { set.fov = parseInt(e.target.value, 10); save(); refreshSetup(); requestDraw(); });
-  $('#btnFovReset').addEventListener('click', () => { set.fov = DEF.fov; save(); refreshSetup(); requestDraw(); });
+  ['#rngFov', '#camFov'].forEach(q => $(q).addEventListener('input', e => setFov(parseInt(e.target.value, 10))));
+  $('#btnFovReset').addEventListener('click', () => setFov(DEF.fov));
+  renderFov();
   $('#btnClear').addEventListener('click', async () => {
     try { await D.clearCache(); } catch (e) { }
     await refreshSetup();
