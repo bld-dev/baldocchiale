@@ -437,6 +437,8 @@ html.g90 body { transform: translateX(var(--sw)) rotate(90deg); }
 html.g270 body { transform: translateY(var(--sh)) rotate(-90deg); }
 :is(html.g90, html.g270) #page-camera { container-type: size; }
 :is(html.g90, html.g270) #video { inset: auto; left: 50%; top: 50%; width: 100cqh; height: 100cqw; }
+html.g180 body { position: fixed; left: 0; top: 0; width: var(--sw); height: var(--sh); transform: rotate(180deg); }
+html.g180 #video, html.g180 .chiudi-app { transform: rotate(180deg); }
 html.g90 #video { transform: translate(-50%, -50%) rotate(-90deg); }
 html.g270 #video { transform: translate(-50%, -50%) rotate(90deg); }
 :is(html.g90, html.g270) .card.open { max-height: calc(var(--sw) * .86); }

@@ -36,6 +36,7 @@
     page: 'panorama',
     dem: new D.DEM(),
     zona: null,             /* dove si sono scaricati i dati: oltre 300 m da qui si ricomincia */
+    camminato: 0,           /* secondi in cui il telefono si è mosso dall'ultimo calcolo: se è rimasto fermo, è il GPS che balla */
     passiTs: 0,             /* ultimo ricalcolo per uno spostamento piccolo */
     inclA: 0,               /* correzione dell'inclinazione trovata dal profilo nell'immagine (gradi) */
     base: null,             /* punto dei dati caricati: {lat, lon, ground} */
@@ -69,7 +70,7 @@
   /* punto toccato, rispetto all'angolo in alto a sinistra di el, anche con l'app ruotata (S.giro) */
   function punto(e, el) {
     const r = el.getBoundingClientRect();
-    return S.giro === 90 ? { x: e.clientY - r.top, y: r.right - e.clientX } : S.giro === 270 ? { x: r.bottom - e.clientY, y: e.clientX - r.left } :
+    return S.giro === 90 ? { x: e.clientY - r.top, y: r.right - e.clientX } : S.giro === 180 ? { x: r.right - e.clientX, y: r.bottom - e.clientY } : S.giro === 270 ? { x: r.bottom - e.clientY, y: e.clientX - r.left } :
       { x: e.clientX - r.left, y: e.clientY - r.top };
   }
   const wrap360 = a => ((a % 360) + 360) % 360;
@@ -325,18 +326,18 @@
     const elev = wantedElev();
     /* spostamento piccolo: si ricalcola sotto, tenendo il disegno attuale. Una vetta a 1 km si sposta di 3 gradi ogni 50 m */
     const passi = !moved && !st.preview && !al && st.results.has(elev) && Date.now() - st.passiTs > 5000 &&
-      D.distance(pos.lat, pos.lon, st.base.lat, st.base.lon) > Math.max(20, pos.acc || 0);
+      st.camminato > 3 && D.distance(pos.lat, pos.lon, st.base.lat, st.base.lon) > Math.max(30, 2 * (pos.acc || 0), st.base.acc || 0);
     if (!moved && !passi && st.results.has(elev)) {
       st.res = st.results.get(elev); afterResult(); return;
     }
     st.busy = true; st.pending = false;
     try {
       if (passi) {
-        const base = { lat: pos.lat, lon: pos.lon, ground: st.dem.at(pos.lat, pos.lon, 12) + D.EYE }, zona = st.zona;
+        const base = { acc: pos.acc || 0, lat: pos.lat, lon: pos.lon, ground: st.dem.at(pos.lat, pos.lon, 12) + D.EYE }, zona = st.zona;
         const main = D.mainPeaks({ lat: pos.lat, lon: pos.lon, h: base.ground }, st.peaksRaw || [], st.dem, set.qty);
         const obs = { lat: pos.lat, lon: pos.lon, h: base.ground + elev };
         const horizon = await D.computeHorizon(st.dem, obs), visible = await D.computeVisible(st.dem, obs, horizon, main) || [];
-        st.passiTs = Date.now();
+        st.passiTs = Date.now(); st.camminato = 0;
         if (st.base && st.zona === zona && !al) {            /* intanto non è cambiata la zona */
           const r = { elev, obs, horizon, visible };
           setRange(r); st.base = base; st.main = main; st.results.clear(); st.results.set(elev, r);
@@ -354,8 +355,9 @@
         });
         st.tilesTxt = '';
         if (terr.failed >= terr.total) { setStatus(G.t('st.err.tiles'), true); setProgress(null); return; }
-        st.base = { lat: pos.lat, lon: pos.lon, ground: st.dem.at(pos.lat, pos.lon, 12) + D.EYE };
-        st.zona = { lat: pos.lat, lon: pos.lon }; st.passiTs = Date.now(); st.inclA = 0; img.l = [];
+        st.camminato = 0;
+        st.base = { acc: pos.acc || 0, lat: pos.lat, lon: pos.lon, ground: st.dem.at(pos.lat, pos.lon, 12) + D.EYE };
+        st.zona = { lat: pos.lat, lon: pos.lon }; st.passiTs = Date.now(); st.inclA = img.incl = 0; img.l = [];
         st.terrKeys = terr.keys;
         st.main = D.mainPeaks({ lat: pos.lat, lon: pos.lon, h: st.base.ground }, st.peaksRaw || [], st.dem, set.qty);
       }
@@ -1129,11 +1131,12 @@
     video.srcObject = null;
   }
   /* il video segue lo schermo, non la rotazione dell'app: qui misure e disegno del video dritto */
-  const videoW = () => S.giro ? video.videoHeight : video.videoWidth, videoH = () => S.giro ? video.videoWidth : video.videoHeight;
+  const videoW = () => S.giro % 180 ? video.videoHeight : video.videoWidth, videoH = () => S.giro % 180 ? video.videoWidth : video.videoHeight;
   function disegnaVideo(ctx, x, y, w, h) {
     if (!S.giro) { ctx.drawImage(video, x, y, w, h); return; }
-    ctx.save(); ctx.translate(x + w / 2, y + h / 2); ctx.rotate(S.giro === 90 ? -Math.PI / 2 : Math.PI / 2);
-    ctx.drawImage(video, -h / 2, -w / 2, h, w); ctx.restore();
+    ctx.save(); ctx.translate(x + w / 2, y + h / 2); ctx.rotate(-S.giro * DEG);
+    if (S.giro % 180) ctx.drawImage(video, -h / 2, -w / 2, h, w); else ctx.drawImage(video, -w / 2, -h / 2, w, h);
+    ctx.restore();
   }
   function focal(W, H) {
     const fov = set.fov * DEG;
@@ -1169,19 +1172,19 @@
     return { proj, dirAt, f, corr, incl };
   }
   /* ---------- Misure sull'immagine (js/immagine.js) ----------
-     Solo a telefono quasi fermo, così il ritardo della fotocamera non conta. Cinque volte al secondo la deriva, circa due il profilo */
+     Solo a telefono quasi fermo, così il ritardo della fotocamera non conta. La correzione si applica solo quando poi il telefono si muove */
   const IMG_LATO = 320, IMG_VEL = 3;         /* lato lungo del fotogramma (pixel); gradi al secondo */
-  const img = { t: 0, mosso: 0, tp: 0, rif: null, somma: 0, l: [], ok: -1e9, cv: null, ctx: null };
+  const img = { t: 0, mosso: 0, incl: 0, l: [], ok: -1e9, cv: null, ctx: null };
   function fotogramma(W, H) {
     const s = IMG_LATO / Math.max(W, H), w = Math.round(W * s), h = Math.round(H * s), vw = videoW(), vh = videoH();
     if (!img.cv) { img.cv = document.createElement('canvas'); img.ctx = img.cv.getContext('2d', { willReadFrequently: true }); }
-    if (img.cv.width !== w || img.cv.height !== h) { img.cv.width = w; img.cv.height = h; img.rif = null; }
+    if (img.cv.width !== w || img.cv.height !== h) { img.cv.width = w; img.cv.height = h; }
     const k = Math.max(w / vw, h / vh);
     disegnaVideo(img.ctx, (w - vw * k) / 2, (h - vh * k) / 2, vw * k, vh * k);
     return { w, h, d: img.ctx.getImageData(0, 0, w, h).data };
   }
   function misuraImmagine(t) {
-    if (!S.ok || S.scarto === null || al || cal.on || !st.camStream || !video.videoWidth || video.readyState < 2) { img.rif = null; return; }
+    if (!S.ok || S.scarto === null || al || cal.on || !st.camStream || !video.videoWidth || video.readyState < 2) { return; }
     if (S.vel > IMG_VEL) { img.mosso = t; return; }
     if (t - img.mosso < 400) return;
     const W = overlay.clientWidth, H = overlay.clientHeight; if (!W || !H) return;
@@ -1190,20 +1193,7 @@
       proj: (a, e) => { const q = C.proj(a, e); return q && [q[0] * kx, q[1] * ky]; },
       dirAt: (x, y) => C.dirAt(x / kx, y / ky)
     });
-    /* deriva: non in movimento (funivia, auto), dove anche i punti lontani si spostano davvero */
-    const P0 = scala(camProjector(W, H, 0, 0));
-    if (S.pos && S.pos.vel > 1) img.rif = null;
-    else {
-      if (img.rif) {
-        const c = S.corretta(); img.rif.forEach(p => { p.dir.az -= c - img.somma; }); img.somma = c;      /* correzioni della bussola nel frattempo */
-        const m = G.immagine.deriva(img.rif, f, P0);
-        if (m === null || Math.abs(m) > 1.5) img.rif = null; else S.deriva(clamp(m * 0.5, -0.1, 0.1));
-      }
-      if (!img.rif) { const r = G.immagine.punti(f, P0); img.somma = S.corretta(); img.rif = r.length >= 8 ? r : null; }
-    }
     /* profilo: tre misure concordi prima di crederci */
-    if (t - img.tp < 500 || !st.res || st.res.elev !== 0) return;
-    img.tp = t;
     const C = camProjector(W, H), P1 = scala(C), az0 = wrap360(C.dirAt(W / 2, H / 2).az + C.corr);
     const el0 = C.dirAt(W / 2, H / 2).el + C.incl, a = C.proj(az0 - 1, el0), b = C.proj(az0 + 1, el0);
     if (!a || !b || Math.abs(el0) > 25) return;
@@ -1217,7 +1207,7 @@
     const ds = u.map(x => wrap180(x.v - u[0].v)), es = u.map(x => x.e), dist = l => Math.max(...l) - Math.min(...l), med = l => l.slice().sort((p, q) => p - q)[1];
     if (dist(ds) > 0.8 || dist(es) > 0.8) return;
     if (!S.misura(wrap180(u[0].v + med(ds) - S.corretta()), 0.6)) return;
-    st.inclA += (med(es) - st.inclA) * 0.5; img.ok = t; requestDraw();
+    img.incl = med(es); img.ok = t; requestDraw();
   }
   /* linea del cielo sopra la fotocamera */
   function drawProfile(ctx, hor, proj, headTrue, span) {
@@ -1266,7 +1256,7 @@
     const v = S.view(), off = al ? al.val : set.offset, inc = al ? al.valI : set.incl, pitch = v.pitch + inc + (al ? 0 : st.inclA);
     const headTrue = wrap360(v.heading + correction() - set.offset + off);
     hud.textContent = G.dir16(headTrue) + ' ' + G.num(headTrue, 0) + '° · ' + signed(pitch) + '°' + corrTxt(off, inc) +
-      (!al && performance.now() - img.ok < 10000 ? ' · ' + G.t('st.prof') : '');
+      (!al && performance.now() - img.ok < 10000 && Math.abs(S.manca()) < 0.5 && Math.abs(img.incl - st.inclA) < 0.5 ? ' · ' + G.t('st.prof') : '');
     if (al) { drawAlign(ctx, W, H, headTrue); return; }
     const { placed, items } = drawCamLayer(ctx, W, H, 48);
     st.camRects = placed.map(p => ({ x: p.x, y: p.y, w: p.w, h: p.h, peak: p.it.peak }));
@@ -1472,7 +1462,7 @@
   $('#btnAlignNo').addEventListener('click', endAlign);
   $('#btnAlignYes').addEventListener('click', () => {
     if (!al || alOver()) return;
-    setOffset(al.val); setIncl(al.valI); st.inclA = 0; S.blocca(); img.l = []; img.ok = -1e9; endAlign();
+    setOffset(al.val); setIncl(al.valI); st.inclA = img.incl = 0; S.blocca(); img.l = []; img.ok = -1e9; endAlign();
     camNote('al.done', { v: signed(set.offset), i: signed(set.incl) });
   });
 
@@ -1559,6 +1549,7 @@
   function passo(t) {
     if (!cal.done) calibra();
     segui(t);
+    if (S.ok && !S.fermo) st.camminato += Math.min(200, t - lastLoop) / 1000;
     if (S.ok && $('#sensorGate').classList.contains('on')) updateGate();
     if (st.page === 'panorama') {
       if (st.follow && S.ok) {
@@ -1574,7 +1565,9 @@
       if ((S.stamp !== lastStamp || drawReq) && t - lastDraw > pausa) {
         lastStamp = S.stamp; drawReq = false; lastDraw = t; disegna(drawCam);
       }
-      if (t - img.t > 200) { img.t = t; misuraImmagine(t); }
+      /* l'altezza trovata dal profilo si raggiunge mentre il telefono si muove, mai da fermo */
+      if (S.vel > 4 && Math.abs(img.incl - st.inclA) > 0.02) st.inclA += (img.incl - st.inclA) * (1 - Math.exp(-Math.min(200, t - lastLoop) / 500));
+      if (t - img.t > 500) { img.t = t; misuraImmagine(t); }
       const m = $('#camMsg');
       const ready = st.res && st.res.elev === 0;
       if (st.camStream && !ready && m.textContent !== G.t('cam.loading')) m.textContent = G.t('cam.loading');
@@ -1584,18 +1577,19 @@
   window.addEventListener('resize', requestDraw);
   if (screen.orientation) screen.orientation.addEventListener('change', requestDraw);
   /* ---------- Rotazione ----------
-     L'app segue come si tiene il telefono (gravità). Se lo schermo non gira da solo (rotazione automatica spenta, oppure app
-     installata quando il manifest la teneva in verticale) si chiede al sistema di girarlo; se non lo permette si ruota tutta la
-     pagina con il CSS (S.giro). Le classi di html che sostituiscono le media query le mette misuraSchermo (js/comune.js). */
-  const VERSO = { 0: 'portrait-primary', 90: 'landscape-primary', 270: 'landscape-secondary' };
-  const rot = { a: 0, t: 0, chiesto: null, no: !(screen.orientation && screen.orientation.lock) };
-  const chiedi = o => { try { return screen.orientation.lock(o); } catch (e) { return Promise.reject(e); } };
-  if (!rot.no && matchMedia('(display-mode: standalone)').matches) chiedi('any').catch(() => { });
+     L'app segue come si tiene il telefono (gravità). Se lo schermo non gira da solo, o gira dalla parte sbagliata, si ruota tutta
+     la pagina con il CSS (S.giro): così il disegno è sempre dritto, qualunque cosa faccia il sistema. Al sistema si chiede solo
+     di non bloccare lo schermo, mai una posizione precisa: su alcuni telefoni mette quella opposta.
+     Le classi di html che sostituiscono le media query le mette misuraSchermo (js/comune.js). */
+  const rot = { a: 0, t: 0, s: 0 };            /* a = come si tiene il telefono (0, 90, 270), da quando (t); s = ultimo angolo dello schermo */
+  if (screen.orientation && screen.orientation.lock && matchMedia('(display-mode: standalone)').matches) {
+    try { screen.orientation.lock('any').catch(() => { }); } catch (e) { }
+  }
   function setGiro(g) {
     if (g === S.giro) return;
-    endAlign(); ptrs.clear(); drag = pinch = null; img.rif = null;
+    endAlign(); ptrs.clear(); drag = pinch = null;
     S.giro = g; misuraSchermo(g);
-    drag = null; requestDraw(); fitFind();
+    requestDraw(); fitFind();
     if (!calmo.matches) $('#app').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250 });
   }
   function segui(t) {
@@ -1605,17 +1599,15 @@
     /* quasi in piano non si capisce: resta com'era. Si cambia quando il telefono è entro 35° dalla nuova posizione */
     if (Math.abs(S.Z[2]) < 0.85) {
       const g = wrap360(Math.atan2(S.X[2], S.Y[2]) / DEG), n = [0, 90, 270].find(x => Math.abs(wrap180(g - x)) < 35);
-      if (n !== undefined && n !== rot.a) { rot.a = n; rot.t = t; rot.chiesto = null; }
+      if (n !== undefined && n !== rot.a) { rot.a = n; rot.t = t; }
     }
-    if (t - rot.t < 400 || cal.on) return;                                       /* durante la calibrazione il telefono si gira di continuo */
+    /* lo schermo è girato adesso: la rotazione dell'app si adegua subito, e si riparte ad aspettare */
+    if (sch !== rot.s) { rot.s = sch; rot.t = t; if (S.giro) setGiro(wrap360(rot.a - sch)); return; }
+    /* si aspetta che lo schermo giri da solo. Durante la calibrazione il telefono si muove di continuo: niente */
+    if (t - rot.t < 700 || cal.on) return;
     /* la tastiera e la mappa seguono lo schermo: finché servono, l'app non si ruota */
     const f = document.activeElement, fermo = (f && f.matches('input:not([type=range])')) || $('#addPlace').classList.contains('on');
-    if (rot.a === sch || sch === 180 || fermo) { setGiro(0); return; }
-    if (!rot.no && rot.chiesto === null) {
-      const a = rot.a; rot.chiesto = t;
-      chiedi(VERSO[a]).catch(() => { rot.no = true; });
-    }
-    if (rot.no || t - rot.chiesto > 1200) setGiro(wrap360(rot.a - sch));
+    setGiro(fermo ? 0 : wrap360(rot.a - sch));
   }
 
   /* =================================================================
@@ -1680,7 +1672,7 @@
     refreshSetup();
   }));
   $('#rngOffset').addEventListener('input', e => { setOffset(parseFloat(e.target.value)); refreshSetup(); });
-  $('#btnOffsetReset').addEventListener('click', () => { setOffset(DEF.offset); setIncl(DEF.incl); st.inclA = 0; refreshSetup(); });
+  $('#btnOffsetReset').addEventListener('click', () => { setOffset(DEF.offset); setIncl(DEF.incl); st.inclA = img.incl = 0; refreshSetup(); });
   $('#rngIncl').addEventListener('input', e => { setIncl(parseFloat(e.target.value)); refreshSetup(); });
   ['#rngFov', '#camFov'].forEach(q => $(q).addEventListener('input', e => setFov(parseInt(e.target.value, 10))));
   $('#btnFovReset').addEventListener('click', () => setFov(DEF.fov));
