@@ -20,6 +20,8 @@
 /* ================ PARTE TECNICA ================ */
 html { background: var(--sky-alto); }
 html::before { content: ''; position: fixed; inset: 0; z-index: -1; background: linear-gradient(180deg, var(--sky-alto) 64px, var(--sky-basso) 65%, var(--sky-fondo)); }
+html.g90::before { background: linear-gradient(270deg, var(--sky-alto) 64px, var(--sky-basso) 65%, var(--sky-fondo)); }
+html.g270::before { background: linear-gradient(90deg, var(--sky-alto) 64px, var(--sky-basso) 65%, var(--sky-fondo)); }
 body { background: none; }
 
 /* titolo: "il" sottile, "bald" bianco, il resto azzurro; la lente senza alone */

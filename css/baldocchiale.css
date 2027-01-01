@@ -263,14 +263,6 @@ body.in-setup .setup { padding-bottom: calc(20px + env(safe-area-inset-bottom));
 .fovslitta { position: relative; width: 44px; height: 170px; }
 .fovslitta input { position: absolute; left: 50%; top: 50%; width: 160px; height: 44px; margin: 0; transform: translate(-50%, -50%) rotate(-90deg); touch-action: none; cursor: pointer; }
 .fovctl .ctllabel { color: #fff; text-shadow: 0 0 3px #000, 0 0 6px #000; }
-/* telefono girato ma schermo fermo: le scritte si girano sul posto (js/baldocchiale.js, "Rotazione") */
-#page-camera.g90 .camhud { left: calc(100% - 26px); top: 50%; transform: translate(-50%, -50%) rotate(90deg); }
-#page-camera.g270 .camhud { left: 26px; top: 50%; transform: translate(-50%, -50%) rotate(-90deg); }
-#page-camera.g90:not(.a-sx) .camhud { left: calc(100% - 82px); }
-#page-camera.g270.a-sx .camhud { left: 82px; }
-#page-camera.g90 :is(.zval, .fovctl .ctllabel) { transform: rotate(90deg); }
-#page-camera.g270 :is(.zval, .fovctl .ctllabel) { transform: rotate(-90deg); }
-#page-camera:is(.g90, .g270) .fovctl .ctllabel { margin-top: 18px; }
 /* pulsante di scatto */
 .shotbtn {
   position: absolute; left: 50%; bottom: 64px; transform: translateX(-50%); z-index: 6;
@@ -408,39 +400,48 @@ body.fade-out { animation: fade-out var(--fade-out) ease both; }
    ORIZZONTALE: niente intestazione, barra a sinistra con titolo impilato in alto, schede in mezzo e Setup in fondo.
    L'evidenziazione scorre in verticale.
    ===================================================================== */
-@media (orientation: landscape) {
-  #app, body.in-setup #app {
-    grid-template-rows: 1fr;
-    grid-template-columns: var(--side-w) 1fr;
-    grid-template-areas: "tabs main";
-  }
-  #topbar { display: none; }
-  #tabbar, body.in-setup #tabbar { display: flex; flex-direction: column; align-items: center; padding: 10px 0 10px var(--lato); }
-  #tabbar .title.stacked { display: flex; flex-direction: column; align-items: center; font-size: 17px; line-height: 1.05; }
-  #tabbar .title.stacked .row2 { display: block; white-space: nowrap; }
-  .schede { flex: 1; height: auto; width: 100%; min-height: 0; grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: minmax(0, 1fr); grid-auto-rows: 1fr; }
-  .schede::before {
-    right: 8px; bottom: auto; width: auto; height: calc((100% - 16px - (var(--n) - 1) * 4px) / var(--n));
-    transform: translateY(calc(var(--i) * (100% + 4px)));
-  }
-  body.in-setup .schede { visibility: hidden; }
-  #tabbar .setup-side { display: flex; }
-  #progress { top: 0; left: var(--side-w); }
-  .gate { bottom: 14px; left: var(--side-w); }
-  .card { bottom: 0; left: var(--side-w); }
+:where(html.oriz) #app, :where(html.oriz) body.in-setup #app {
+  grid-template-rows: 1fr;
+  grid-template-columns: var(--side-w) 1fr;
+  grid-template-areas: "tabs main";
 }
+:where(html.oriz) #topbar { display: none; }
+:where(html.oriz) #tabbar, :where(html.oriz) body.in-setup #tabbar { display: flex; flex-direction: column; align-items: center; padding: 10px 0 10px var(--lato); }
+:where(html.oriz) #tabbar .title.stacked { display: flex; flex-direction: column; align-items: center; font-size: 17px; line-height: 1.05; }
+:where(html.oriz) #tabbar .title.stacked .row2 { display: block; white-space: nowrap; }
+:where(html.oriz) .schede { flex: 1; height: auto; width: 100%; min-height: 0; grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: minmax(0, 1fr); grid-auto-rows: 1fr; }
+:where(html.oriz) .schede::before {
+  right: 8px; bottom: auto; width: auto; height: calc((100% - 16px - (var(--n) - 1) * 4px) / var(--n));
+  transform: translateY(calc(var(--i) * (100% + 4px)));
+}
+:where(html.oriz) body.in-setup .schede { visibility: hidden; }
+:where(html.oriz) #tabbar .setup-side { display: flex; }
+:where(html.oriz) #progress { top: 0; left: var(--side-w); }
+:where(html.oriz) .gate { bottom: 14px; left: var(--side-w); }
+:where(html.oriz) .card { bottom: 0; left: var(--side-w); }
 /* telefono in orizzontale: schermo basso */
-@media (orientation: landscape) and (max-height: 560px) {
-  .tab { min-height: 0; }
-  /* controlli su due colonne affiancate */
-  .panowrap { --ctl-w: 122px; }
-  .comandi { flex-direction: row; gap: 2px; }
-  .comandi > .ctlgrp > :first-child { margin-top: 0; }
-  .card.open { max-height: 86vh; }
-  .fullpanel { flex-direction: row; }
-  #map { flex: 1 1 55%; }
-  .addform { flex: 1 1 45%; max-height: none; }
-}
+:where(html.oriz.b560) .tab { min-height: 0; }
+/* controlli su due colonne affiancate */
+:where(html.oriz.b560) .panowrap { --ctl-w: 122px; }
+:where(html.oriz.b560) .comandi { flex-direction: row; gap: 2px; }
+:where(html.oriz.b560) .comandi > .ctlgrp > :first-child { margin-top: 0; }
+:where(html.oriz.b560) .card.open { max-height: 86vh; }
+:where(html.oriz.b560) .fullpanel { flex-direction: row; }
+:where(html.oriz.b560) #map { flex: 1 1 55%; }
+:where(html.oriz.b560) .addform { flex: 1 1 45%; max-height: none; }
+
+/* ---------- App ruotata: schermo fermo, telefono girato (js/baldocchiale.js, "Rotazione") ----------
+   --sw e --sh = misure dello schermo. Il video segue lo schermo, quindi si gira al contrario */
+html.g90 body, html.g270 body { position: fixed; left: 0; top: 0; width: var(--sh); height: var(--sw); transform-origin: 0 0; }
+html.g90 body { transform: translateX(var(--sw)) rotate(90deg); }
+html.g270 body { transform: translateY(var(--sh)) rotate(-90deg); }
+:is(html.g90, html.g270) #page-camera { container-type: size; }
+:is(html.g90, html.g270) #video { inset: auto; left: 50%; top: 50%; width: 100cqh; height: 100cqw; }
+html.g90 #video { transform: translate(-50%, -50%) rotate(-90deg); }
+html.g270 #video { transform: translate(-50%, -50%) rotate(90deg); }
+:is(html.g90, html.g270) .card.open { max-height: calc(var(--sw) * .86); }
+html.g90 .chiudi-app { transform: rotate(90deg); }
+html.g270 .chiudi-app { transform: rotate(-90deg); }
 
 /* ---------- Splash ---------- */
 #splash { position: fixed; inset: 0; z-index: 1000; background: #0b2a4a; }
@@ -461,10 +462,8 @@ body.fade-out { animation: fade-out var(--fade-out) ease both; }
 #splash .sp-firma b { font-weight: 800; }
 
 /* schermo molto basso: comandi del Panorama più compatti, così ci stanno tutti */
-@media (orientation: landscape) and (max-height: 380px) {
-  .ctlgrp { gap: 1px; } .zbtn { height: 34px; }
-  #calib .caldis { height: 70px; }
-}
+:where(html.oriz.b380) .ctlgrp { gap: 1px; } :where(html.oriz.b380) .zbtn { height: 34px; }
+:where(html.oriz.b380) #calib .caldis { height: 70px; }
 
 @media (prefers-reduced-motion: reduce) {
   #topbar, #pages, body.cambia #topbar, body.cambia #pages, body.fade-out, .is-tapped { animation: none; }
@@ -472,13 +471,9 @@ body.fade-out { animation: fade-out var(--fade-out) ease both; }
 }
 
 /* telefono corto in verticale: comandi più compatti, così la colonna ci sta tutta */
-@media (orientation: portrait) and (max-height: 720px) {
-  .ctlgrp { gap: 1px; } .zoombox, .elevbox, .findbtn, .followbtn { margin-top: 4px; }
-  .zbtn, .ebtn { height: 34px; }
-}
+:where(html.vert.b720) .ctlgrp { gap: 1px; } :where(html.vert.b720) .zoombox, :where(html.vert.b720) .elevbox, :where(html.vert.b720) .findbtn, :where(html.vert.b720) .followbtn { margin-top: 4px; }
+:where(html.vert.b720) .zbtn, :where(html.vert.b720) .ebtn { height: 34px; }
 /* ancora più corto: due colonne affiancate, come in orizzontale */
-@media (orientation: portrait) and (max-height: 630px) {
-  .panowrap { --ctl-w: 122px; }
-  .comandi { flex-direction: row; gap: 2px; }
-  .comandi > .ctlgrp > :first-child { margin-top: 0; }
-}
+:where(html.vert.b630) .panowrap { --ctl-w: 122px; }
+:where(html.vert.b630) .comandi { flex-direction: row; gap: 2px; }
+:where(html.vert.b630) .comandi > .ctlgrp > :first-child { margin-top: 0; }

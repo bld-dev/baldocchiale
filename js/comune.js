@@ -29,3 +29,17 @@ document.addEventListener('contextmenu', function (e) { if (!e.target.closest('i
 document.addEventListener('DOMContentLoaded', function () {
   document.querySelectorAll('[data-versione]').forEach(function (e) { e.textContent = 'v' + CONFIG.versione; });
 });
+
+/* Misure dello schermo come classi di <html>, al posto delle media query: valgono anche quando è l'app a ruotarsi.
+   giro: 0, 90 o 270 (js/baldocchiale.js, "Rotazione"). oriz / vert = orientamento; b380, b560, b630, b720 = altezza fino a tot pixel */
+function misuraSchermo(giro) {
+  var h = document.documentElement, W = window.innerWidth, H = window.innerHeight, c = h.classList;
+  if (giro === undefined) giro = c.contains('g90') ? 90 : c.contains('g270') ? 270 : 0;
+  c.toggle('g90', giro === 90); c.toggle('g270', giro === 270);
+  h.style.setProperty('--sw', W + 'px'); h.style.setProperty('--sh', H + 'px');
+  if (giro) { var x = W; W = H; H = x; }
+  c.toggle('oriz', W > H); c.toggle('vert', W <= H);
+  [380, 560, 630, 720].forEach(function (a) { c.toggle('b' + a, H <= a); });
+}
+misuraSchermo();
+window.addEventListener('resize', function () { misuraSchermo(); });

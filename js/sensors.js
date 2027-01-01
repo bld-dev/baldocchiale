@@ -267,8 +267,12 @@ window.BALDOCCHIALE = window.BALDOCCHIALE || {};
       pitch: Math.asin(Math.max(-1, Math.min(1, cam[2]))) / DEG };
   };
 
+  /* rotazione fatta dall'app quando lo schermo non ruota da solo: 0, 90 o 270 (js/baldocchiale.js, "Rotazione") */
+  S.giro = 0;
+  /* angolo del disegno rispetto al telefono: schermo più rotazione dell'app */
+  S.screenAngle = () => (S.schermo() + S.giro) % 360;
   /* angolo di rotazione dello schermo (0, 90, 180, 270) */
-  S.screenAngle = function () {
+  S.schermo = function () {
     let a = 0;
     if (screen.orientation && typeof screen.orientation.angle === 'number') a = screen.orientation.angle;
     else if (typeof window.orientation === 'number') a = window.orientation;

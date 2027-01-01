@@ -37,7 +37,6 @@
     dem: new D.DEM(),
     zona: null,             /* dove si sono scaricati i dati: oltre 300 m da qui si ricomincia */
     passiTs: 0,             /* ultimo ricalcolo per uno spostamento piccolo */
-    giro: 0,                /* gradi tra lo schermo e come si tiene il telefono, se lo schermo non ruota: 0, 90 o 270 */
     inclA: 0,               /* correzione dell'inclinazione trovata dal profilo nell'immagine (gradi) */
     base: null,             /* punto dei dati caricati: {lat, lon, ground} */
     peaksRaw: null, peaksKey: null, terrKeys: null, main: null,
@@ -66,6 +65,12 @@
     const d = new Date(ts), p = n => String(n).padStart(2, '0');
     return p(d.getDate()) + '.' + p(d.getMonth() + 1) + '.' + d.getFullYear() + ' - ' +
       p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+  }
+  /* punto toccato, rispetto all'angolo in alto a sinistra di el, anche con l'app ruotata (S.giro) */
+  function punto(e, el) {
+    const r = el.getBoundingClientRect();
+    return S.giro === 90 ? { x: e.clientY - r.top, y: r.right - e.clientX } : S.giro === 270 ? { x: r.bottom - e.clientY, y: e.clientX - r.left } :
+      { x: e.clientX - r.left, y: e.clientY - r.top };
   }
   const wrap360 = a => ((a % 360) + 360) % 360;
   const wrap180 = a => ((a + 540) % 360) - 180;
@@ -723,10 +728,10 @@
   const ptrs = new Map();
   let drag = null, pinch = null;
   pano.addEventListener('pointerdown', e => {
-    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const p = punto(e, pano); ptrs.set(e.pointerId, p);
     try { pano.setPointerCapture(e.pointerId); } catch (er) { }
     if (ptrs.size === 1) {
-      drag = { x: e.clientX, y: e.clientY, c: st.center, v: st.vPan, moved: false };
+      drag = { x: p.x, y: p.y, c: st.center, v: st.vPan, moved: false };
     } else if (ptrs.size === 2) {
       drag = null;
       const [a, b] = Array.from(ptrs.values());
@@ -739,7 +744,7 @@
   });
   pano.addEventListener('pointermove', e => {
     if (!ptrs.has(e.pointerId)) return;
-    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const p = punto(e, pano); ptrs.set(e.pointerId, p);
     const W = pano.clientWidth;
     if (pinch && ptrs.size >= 2) {
       const [a, b] = Array.from(ptrs.values());
@@ -749,7 +754,7 @@
       return;
     }
     if (!drag) return;
-    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    const dx = p.x - drag.x, dy = p.y - drag.y;
     if (Math.abs(dx) > 6 || Math.abs(dy) > 6) drag.moved = true;
     if (drag.moved) {
       if (!st.follow) st.center = wrap360(drag.c - dx / (basePpd(W) * st.zoom));
@@ -762,8 +767,7 @@
     ptrs.delete(e.pointerId);
     if (ptrs.size < 2) pinch = null;
     if (wasTap && e.type === 'pointerup') {
-      const r = pano.getBoundingClientRect();
-      const hit = hitTest(st.hits, e.clientX - r.left, e.clientY - r.top, st.dots);
+      const q = punto(e, pano), hit = hitTest(st.hits, q.x, q.y, st.dots);
       if (hit) openCard(hit); else closeCard();
     }
     if (ptrs.size === 1) {
@@ -904,7 +908,7 @@
   function fitFind() {
     const v = window.visualViewport, b = $('#findBox');
     if (!find.open || !v) return;
-    const room = v.offsetTop + v.height - b.getBoundingClientRect().top - 8;
+    const room = S.giro ? Infinity : v.offsetTop + v.height - b.getBoundingClientRect().top - 8;
     b.style.maxHeight = Math.max(120, Math.min(room, b.parentNode.clientHeight - b.offsetTop - 42)) + 'px';
   }
   if (window.visualViewport) window.visualViewport.addEventListener('resize', fitFind);
@@ -1090,10 +1094,10 @@
   function closeCard() { if (passoCard) App.chiudiPasso(passoCard); }
   $('#btnCardClose').addEventListener('click', e => { e.stopPropagation(); closeCard(); });
   let cardDrag = null;
-  $('#cardHead').addEventListener('pointerdown', e => { cardDrag = { y: e.clientY }; });
+  $('#cardHead').addEventListener('pointerdown', e => { cardDrag = { y: punto(e, document.body).y }; });
   $('#cardHead').addEventListener('pointerup', e => {
     if (!cardDrag) return;
-    const dy = e.clientY - cardDrag.y; cardDrag = null;
+    const dy = punto(e, document.body).y - cardDrag.y; cardDrag = null;
     const card = $('#card');
     if (dy < -25) card.classList.add('open');
     else if (dy > 25) { if (card.classList.contains('open')) card.classList.remove('open'); else closeCard(); }
@@ -1124,20 +1128,26 @@
     if (st.camStream) { st.camStream.getTracks().forEach(t => t.stop()); st.camStream = null; }
     video.srcObject = null;
   }
-  function focal(W, H, giro) {
-    if (giro) [W, H] = [H, W];
+  /* il video segue lo schermo, non la rotazione dell'app: qui misure e disegno del video dritto */
+  const videoW = () => S.giro ? video.videoHeight : video.videoWidth, videoH = () => S.giro ? video.videoWidth : video.videoHeight;
+  function disegnaVideo(ctx, x, y, w, h) {
+    if (!S.giro) { ctx.drawImage(video, x, y, w, h); return; }
+    ctx.save(); ctx.translate(x + w / 2, y + h / 2); ctx.rotate(S.giro === 90 ? -Math.PI / 2 : Math.PI / 2);
+    ctx.drawImage(video, -h / 2, -w / 2, h, w); ctx.restore();
+  }
+  function focal(W, H) {
     const fov = set.fov * DEG;
-    const vw = video.videoWidth, vh = video.videoHeight;
+    const vw = videoW(), vh = videoH();
     let L = Math.max(W, H);
     if (vw && vh) { const s = Math.max(W / vw, H / vh); L = s * Math.max(vw, vh); }
     return (L / 2) / Math.tan(fov / 2);
   }
   /* proiezione dalla direzione (azimut vero, angolo) al punto sullo schermo della fotocamera */
-  function camProjector(W, H, corr, incl, giro) {       /* corr, incl: correzioni di direzione e inclinazione da usare al posto di quelle attuali; giro: vedi st.giro */
+  function camProjector(W, H, corr, incl) {       /* corr, incl: correzioni di direzione e inclinazione da usare al posto di quelle attuali */
     if (corr === undefined) corr = correction();
     if (incl === undefined) incl = set.incl + st.inclA;
-    const f = focal(W, H, giro);
-    const th = (S.screenAngle() + (giro || 0)) * DEG, cT = Math.cos(th), sT = Math.sin(th);
+    const f = focal(W, H);
+    const th = S.screenAngle() * DEG, cT = Math.cos(th), sT = Math.sin(th);
     const X = S.X, Y = S.Y, Zv = S.Z;
     const proj = (azTrue, el) => {
       const a = (azTrue - corr) * DEG, e = (el - incl) * DEG, ce = Math.cos(e);
@@ -1158,28 +1168,16 @@
     };
     return { proj, dirAt, f, corr, incl };
   }
-  /* Se lo schermo resta fermo mentre il telefono è girato, tutto il disegno si fa in un foglio dritto (larghezza e altezza
-     scambiate) che poi si ruota. drittoWH: misure del foglio; ruotaFoglio: dal foglio allo schermo; dritto: dal tocco al foglio */
-  function drittoWH() { const W = overlay.clientWidth, H = overlay.clientHeight; return st.giro ? [H, W] : [W, H]; }
-  function ruotaFoglio(ctx, W, H) {        /* W, H: misure dello schermo */
-    if (st.giro === 90) { ctx.translate(W, 0); ctx.rotate(Math.PI / 2); }
-    else if (st.giro === 270) { ctx.translate(0, H); ctx.rotate(-Math.PI / 2); }
-  }
-  function dritto(e) {
-    const r = overlay.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
-    return st.giro === 90 ? { x: y, y: r.width - x } : st.giro === 270 ? { x: r.height - y, y: x } : { x, y };
-  }
-
   /* ---------- Misure sull'immagine (js/immagine.js) ----------
      Solo a telefono quasi fermo, così il ritardo della fotocamera non conta. Cinque volte al secondo la deriva, circa due il profilo */
   const IMG_LATO = 320, IMG_VEL = 3;         /* lato lungo del fotogramma (pixel); gradi al secondo */
   const img = { t: 0, mosso: 0, tp: 0, rif: null, somma: 0, l: [], ok: -1e9, cv: null, ctx: null };
   function fotogramma(W, H) {
-    const s = IMG_LATO / Math.max(W, H), w = Math.round(W * s), h = Math.round(H * s), vw = video.videoWidth, vh = video.videoHeight;
+    const s = IMG_LATO / Math.max(W, H), w = Math.round(W * s), h = Math.round(H * s), vw = videoW(), vh = videoH();
     if (!img.cv) { img.cv = document.createElement('canvas'); img.ctx = img.cv.getContext('2d', { willReadFrequently: true }); }
     if (img.cv.width !== w || img.cv.height !== h) { img.cv.width = w; img.cv.height = h; img.rif = null; }
     const k = Math.max(w / vw, h / vh);
-    img.ctx.drawImage(video, (w - vw * k) / 2, (h - vh * k) / 2, vw * k, vh * k);
+    disegnaVideo(img.ctx, (w - vw * k) / 2, (h - vh * k) / 2, vw * k, vh * k);
     return { w, h, d: img.ctx.getImageData(0, 0, w, h).data };
   }
   function misuraImmagine(t) {
@@ -1239,7 +1237,7 @@
     const R = st.res;
     if (!R || R.elev !== 0 || !S.ok) return { placed: [], items: [] };
     const v = S.view();
-    const { proj, corr } = camProjector(W, H, undefined, undefined, st.giro);
+    const { proj, corr } = camProjector(W, H);
     const headTrue = wrap360(v.heading + corr);
     const hor = R.horizon;
     const span = set.fov * 0.9 + 10;
@@ -1260,8 +1258,8 @@
     return { placed, items };
   }
   function drawCam() {
-    const foglio = fitCanvas(overlay), ctx = foglio.ctx, [W, H] = drittoWH();
-    ctx.clearRect(0, 0, foglio.W, foglio.H);
+    const { ctx, W, H } = fitCanvas(overlay);
+    ctx.clearRect(0, 0, W, H);
     st.camRects = []; st.camDots = [];
     const hud = $('#camHud');
     if (!S.ok) { hud.textContent = '—'; return; }
@@ -1269,10 +1267,8 @@
     const headTrue = wrap360(v.heading + correction() - set.offset + off);
     hud.textContent = G.dir16(headTrue) + ' ' + G.num(headTrue, 0) + '° · ' + signed(pitch) + '°' + corrTxt(off, inc) +
       (!al && performance.now() - img.ok < 10000 ? ' · ' + G.t('st.prof') : '');
-    ctx.save(); ruotaFoglio(ctx, foglio.W, foglio.H);
-    if (al) { drawAlign(ctx, W, H, headTrue); ctx.restore(); return; }
-    const { placed, items } = drawCamLayer(ctx, W, H, st.giro && (st.giro === 90) === (set.lato === 'dx') ? 104 : 48);
-    ctx.restore();
+    if (al) { drawAlign(ctx, W, H, headTrue); return; }
+    const { placed, items } = drawCamLayer(ctx, W, H, 48);
     st.camRects = placed.map(p => ({ x: p.x, y: p.y, w: p.w, h: p.h, peak: p.it.peak }));
     st.camDots = items.map(it => ({ x: it.x, y: it.y, peak: it.peak }));
   }
@@ -1322,23 +1318,20 @@
     ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
   }
   async function takePhoto() {
-    const vw = video.videoWidth, vh = video.videoHeight;
+    const vw = videoW(), vh = videoH();
     if (!st.camStream || !vw || !vh) { camNote('shot.nocam'); return; }
-    const Ws = overlay.clientWidth, Hs = overlay.clientHeight, [W, H] = drittoWH();      /* schermo, e foto: sempre dritta */
+    const W = overlay.clientWidth, H = overlay.clientHeight;
     /* stessa inquadratura dello schermo (video "a riempire"), alla risoluzione della fotocamera */
-    const sc = Math.max(Ws / vw, Hs / vh), F = Math.min(1 / sc, 4);
+    const sc = Math.max(W / vw, H / vh), F = Math.min(1 / sc, 4);
     const cv = document.createElement('canvas');
     cv.width = Math.round(W * F); cv.height = Math.round(H * F);
     const ctx = cv.getContext('2d');
+    disegnaVideo(ctx, (W - vw * sc) / 2 * F, (H - vh * sc) / 2 * F, vw * sc * F, vh * sc * F);
     ctx.scale(F, F);
-    ctx.save();
-    if (st.giro === 90) { ctx.translate(0, H); ctx.rotate(-Math.PI / 2); } else if (st.giro === 270) { ctx.translate(W, 0); ctx.rotate(Math.PI / 2); }
-    ctx.drawImage(video, (Ws - vw * sc) / 2, (Hs - vh * sc) / 2, vw * sc, vh * sc);
-    ctx.restore();
     const v = S.ok ? S.view() : null;
     const headTrue = v ? wrap360(v.heading + correction()) : 0;
     if (v) drawCamLayer(ctx, W, H, 110);
-    if (v) drawCamCompass(ctx, W, H, headTrue, focal(W, H, st.giro));
+    if (v) drawCamCompass(ctx, W, H, headTrue, focal(W, H));
     /* logo e dati in alto a sinistra */
     drawLogo(ctx, 14, 34, 22);
     const lines = [fmtDate(Date.now())];
@@ -1387,8 +1380,8 @@
   }
   function startAlign(p, ptr) {
     if (!S.ok || !st.camStream || !video.videoWidth) return;
-    const [W, H] = drittoWH();
-    const q = camProjector(W, H, undefined, undefined, st.giro).proj(p.az, p.elev);
+    const W = overlay.clientWidth, H = overlay.clientHeight;
+    const q = camProjector(W, H).proj(p.az, p.elev);
     if (!q) return;
     if (Math.abs(q[0] - W / 2) > W / 6) { camNote('al.center'); return; }      /* ai lati l'errore del campo visivo falserebbe il risultato */
     closeCard();
@@ -1413,10 +1406,10 @@
     $('#btnAlignYes').disabled = over;
     $('#alignMsg').textContent = drag ? G.t('al.drag') : G.t(over ? 'al.limit' : 'al.value', { v: signed(al.val), i: signed(al.valI) });
   }
-  const alignProj = (W, H) => camProjector(W, H, correction() - set.offset + al.raw, al.rawI, st.giro);
+  const alignProj = (W, H) => camProjector(W, H, correction() - set.offset + al.raw, al.rawI);
   const alignPoint = pr => pr.proj(al.peak.az, al.peak.elev);     /* dove sta adesso il nome sullo schermo */
   function moveAlign(x, y) {
-    const [W, H] = drittoWH(), pr = alignProj(W, H), q = alignPoint(pr);
+    const W = overlay.clientWidth, H = overlay.clientHeight, pr = alignProj(W, H), q = alignPoint(pr);
     const dx = x - al.ptr.x, dy = y - al.ptr.y;
     al.ptr.x = x; al.ptr.y = y;
     if (!q) return;
@@ -1444,7 +1437,7 @@
     ctx.lineWidth = 1;
   }
   overlay.addEventListener('pointerdown', e => {
-    const d = dritto(e);
+    const d = punto(e, overlay);
     if (al) {
       if (al.ptr) return;
       try { overlay.setPointerCapture(e.pointerId); } catch (er) { }
@@ -1464,7 +1457,7 @@
     }, PRESS_MS);
   });
   overlay.addEventListener('pointermove', e => {
-    const d = dritto(e);
+    const d = punto(e, overlay);
     if (al) { if (al.ptr && al.ptr.id === e.pointerId) moveAlign(d.x, d.y); return; }
     if (!press || press.id !== e.pointerId) return;
     press.x = d.x; press.y = d.y;
@@ -1485,7 +1478,7 @@
 
   overlay.addEventListener('click', e => {
     if (al || pressed) { pressed = false; return; }
-    const d = dritto(e), hit = hitTest(st.camRects, d.x, d.y, st.camDots);
+    const d = punto(e, overlay), hit = hitTest(st.camRects, d.x, d.y, st.camDots);
     if (hit) openCard(hit); else closeCard();
   });
 
@@ -1592,30 +1585,32 @@
   if (screen.orientation) screen.orientation.addEventListener('change', requestDraw);
   /* ---------- Rotazione ----------
      L'app segue come si tiene il telefono (gravità). Se lo schermo non gira da solo (rotazione automatica spenta, oppure app
-     installata quando il manifest la teneva in verticale) si chiede al sistema di girarlo; se non lo permette, nella
-     Fotocamera si girano nomi, profilo, scritte e foto (st.giro). */
+     installata quando il manifest la teneva in verticale) si chiede al sistema di girarlo; se non lo permette si ruota tutta la
+     pagina con il CSS (S.giro). Le classi di html che sostituiscono le media query le mette misuraSchermo (js/comune.js). */
   const VERSO = { 0: 'portrait-primary', 90: 'landscape-primary', 270: 'landscape-secondary' };
   const rot = { a: 0, t: 0, chiesto: null, no: !(screen.orientation && screen.orientation.lock) };
   const chiedi = o => { try { return screen.orientation.lock(o); } catch (e) { return Promise.reject(e); } };
   if (!rot.no && matchMedia('(display-mode: standalone)').matches) chiedi('any').catch(() => { });
   function setGiro(g) {
-    if (g === st.giro) return;
-    st.giro = g; endAlign();
-    const c = $('#page-camera').classList; c.toggle('g90', g === 90); c.toggle('g270', g === 270);
-    requestDraw();
+    if (g === S.giro) return;
+    endAlign(); ptrs.clear(); drag = pinch = null; img.rif = null;
+    S.giro = g; misuraSchermo(g);
+    drag = null; requestDraw(); fitFind();
+    if (!calmo.matches) $('#app').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250 });
   }
   function segui(t) {
-    if (!S.ok) return;
-    const sch = S.screenAngle(), tipo = screen.orientation && screen.orientation.type;
+    if (!S.ok || $('#splash')) return;
+    const sch = S.schermo(), tipo = screen.orientation && screen.orientation.type;
     if (tipo && /^portrait/.test(tipo) !== (sch % 180 === 0)) return;           /* tablet e PC: lo schermo nasce orizzontale */
     /* quasi in piano non si capisce: resta com'era. Si cambia quando il telefono è entro 35° dalla nuova posizione */
     if (Math.abs(S.Z[2]) < 0.85) {
       const g = wrap360(Math.atan2(S.X[2], S.Y[2]) / DEG), n = [0, 90, 270].find(x => Math.abs(wrap180(g - x)) < 35);
       if (n !== undefined && n !== rot.a) { rot.a = n; rot.t = t; rot.chiesto = null; }
     }
-    if (t - rot.t < 400) return;
-    if (rot.a === sch) { setGiro(0); return; }
-    if (sch === 180) return;
+    if (t - rot.t < 400 || cal.on) return;                                       /* durante la calibrazione il telefono si gira di continuo */
+    /* la tastiera e la mappa seguono lo schermo: finché servono, l'app non si ruota */
+    const f = document.activeElement, fermo = (f && f.matches('input:not([type=range])')) || $('#addPlace').classList.contains('on');
+    if (rot.a === sch || sch === 180 || fermo) { setGiro(0); return; }
     if (!rot.no && rot.chiesto === null) {
       const a = rot.a; rot.chiesto = t;
       chiedi(VERSO[a]).catch(() => { rot.no = true; });
