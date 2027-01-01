@@ -37,6 +37,7 @@
     dem: new D.DEM(),
     zona: null,             /* dove si sono scaricati i dati: oltre 300 m da qui si ricomincia */
     passiTs: 0,             /* ultimo ricalcolo per uno spostamento piccolo */
+    giro: 0,                /* gradi tra lo schermo e come si tiene il telefono, se lo schermo non ruota: 0, 90 o 270 */
     inclA: 0,               /* correzione dell'inclinazione trovata dal profilo nell'immagine (gradi) */
     base: null,             /* punto dei dati caricati: {lat, lon, ground} */
     peaksRaw: null, peaksKey: null, terrKeys: null, main: null,
@@ -1123,7 +1124,8 @@
     if (st.camStream) { st.camStream.getTracks().forEach(t => t.stop()); st.camStream = null; }
     video.srcObject = null;
   }
-  function focal(W, H) {
+  function focal(W, H, giro) {
+    if (giro) [W, H] = [H, W];
     const fov = set.fov * DEG;
     const vw = video.videoWidth, vh = video.videoHeight;
     let L = Math.max(W, H);
@@ -1131,11 +1133,11 @@
     return (L / 2) / Math.tan(fov / 2);
   }
   /* proiezione dalla direzione (azimut vero, angolo) al punto sullo schermo della fotocamera */
-  function camProjector(W, H, corr, incl) {       /* corr, incl: correzioni di direzione e inclinazione da usare al posto di quelle attuali */
+  function camProjector(W, H, corr, incl, giro) {       /* corr, incl: correzioni di direzione e inclinazione da usare al posto di quelle attuali; giro: vedi st.giro */
     if (corr === undefined) corr = correction();
     if (incl === undefined) incl = set.incl + st.inclA;
-    const f = focal(W, H);
-    const th = S.screenAngle() * DEG, cT = Math.cos(th), sT = Math.sin(th);
+    const f = focal(W, H, giro);
+    const th = (S.screenAngle() + (giro || 0)) * DEG, cT = Math.cos(th), sT = Math.sin(th);
     const X = S.X, Y = S.Y, Zv = S.Z;
     const proj = (azTrue, el) => {
       const a = (azTrue - corr) * DEG, e = (el - incl) * DEG, ce = Math.cos(e);
@@ -1156,6 +1158,18 @@
     };
     return { proj, dirAt, f, corr, incl };
   }
+  /* Se lo schermo resta fermo mentre il telefono è girato, tutto il disegno si fa in un foglio dritto (larghezza e altezza
+     scambiate) che poi si ruota. drittoWH: misure del foglio; ruotaFoglio: dal foglio allo schermo; dritto: dal tocco al foglio */
+  function drittoWH() { const W = overlay.clientWidth, H = overlay.clientHeight; return st.giro ? [H, W] : [W, H]; }
+  function ruotaFoglio(ctx, W, H) {        /* W, H: misure dello schermo */
+    if (st.giro === 90) { ctx.translate(W, 0); ctx.rotate(Math.PI / 2); }
+    else if (st.giro === 270) { ctx.translate(0, H); ctx.rotate(-Math.PI / 2); }
+  }
+  function dritto(e) {
+    const r = overlay.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+    return st.giro === 90 ? { x: y, y: r.width - x } : st.giro === 270 ? { x: r.height - y, y: x } : { x, y };
+  }
+
   /* ---------- Misure sull'immagine (js/immagine.js) ----------
      Solo a telefono quasi fermo, così il ritardo della fotocamera non conta. Cinque volte al secondo la deriva, circa due il profilo */
   const IMG_LATO = 320, IMG_VEL = 3;         /* lato lungo del fotogramma (pixel); gradi al secondo */
@@ -1225,7 +1239,7 @@
     const R = st.res;
     if (!R || R.elev !== 0 || !S.ok) return { placed: [], items: [] };
     const v = S.view();
-    const { proj, corr } = camProjector(W, H);
+    const { proj, corr } = camProjector(W, H, undefined, undefined, st.giro);
     const headTrue = wrap360(v.heading + corr);
     const hor = R.horizon;
     const span = set.fov * 0.9 + 10;
@@ -1246,8 +1260,8 @@
     return { placed, items };
   }
   function drawCam() {
-    const { ctx, W, H } = fitCanvas(overlay);
-    ctx.clearRect(0, 0, W, H);
+    const foglio = fitCanvas(overlay), ctx = foglio.ctx, [W, H] = drittoWH();
+    ctx.clearRect(0, 0, foglio.W, foglio.H);
     st.camRects = []; st.camDots = [];
     const hud = $('#camHud');
     if (!S.ok) { hud.textContent = '—'; return; }
@@ -1255,8 +1269,10 @@
     const headTrue = wrap360(v.heading + correction() - set.offset + off);
     hud.textContent = G.dir16(headTrue) + ' ' + G.num(headTrue, 0) + '° · ' + signed(pitch) + '°' + corrTxt(off, inc) +
       (!al && performance.now() - img.ok < 10000 ? ' · ' + G.t('st.prof') : '');
-    if (al) { drawAlign(ctx, W, H, headTrue); return; }
-    const { placed, items } = drawCamLayer(ctx, W, H, 48);
+    ctx.save(); ruotaFoglio(ctx, foglio.W, foglio.H);
+    if (al) { drawAlign(ctx, W, H, headTrue); ctx.restore(); return; }
+    const { placed, items } = drawCamLayer(ctx, W, H, st.giro && (st.giro === 90) === (set.lato === 'dx') ? 104 : 48);
+    ctx.restore();
     st.camRects = placed.map(p => ({ x: p.x, y: p.y, w: p.w, h: p.h, peak: p.it.peak }));
     st.camDots = items.map(it => ({ x: it.x, y: it.y, peak: it.peak }));
   }
@@ -1308,18 +1324,21 @@
   async function takePhoto() {
     const vw = video.videoWidth, vh = video.videoHeight;
     if (!st.camStream || !vw || !vh) { camNote('shot.nocam'); return; }
-    const W = overlay.clientWidth, H = overlay.clientHeight;
+    const Ws = overlay.clientWidth, Hs = overlay.clientHeight, [W, H] = drittoWH();      /* schermo, e foto: sempre dritta */
     /* stessa inquadratura dello schermo (video "a riempire"), alla risoluzione della fotocamera */
-    const sc = Math.max(W / vw, H / vh), F = Math.min(1 / sc, 4);
+    const sc = Math.max(Ws / vw, Hs / vh), F = Math.min(1 / sc, 4);
     const cv = document.createElement('canvas');
     cv.width = Math.round(W * F); cv.height = Math.round(H * F);
     const ctx = cv.getContext('2d');
-    ctx.drawImage(video, (W - vw * sc) / 2 * F, (H - vh * sc) / 2 * F, vw * sc * F, vh * sc * F);
     ctx.scale(F, F);
+    ctx.save();
+    if (st.giro === 90) { ctx.translate(0, H); ctx.rotate(-Math.PI / 2); } else if (st.giro === 270) { ctx.translate(W, 0); ctx.rotate(Math.PI / 2); }
+    ctx.drawImage(video, (Ws - vw * sc) / 2, (Hs - vh * sc) / 2, vw * sc, vh * sc);
+    ctx.restore();
     const v = S.ok ? S.view() : null;
     const headTrue = v ? wrap360(v.heading + correction()) : 0;
     if (v) drawCamLayer(ctx, W, H, 110);
-    if (v) drawCamCompass(ctx, W, H, headTrue, focal(W, H));
+    if (v) drawCamCompass(ctx, W, H, headTrue, focal(W, H, st.giro));
     /* logo e dati in alto a sinistra */
     drawLogo(ctx, 14, 34, 22);
     const lines = [fmtDate(Date.now())];
@@ -1368,8 +1387,8 @@
   }
   function startAlign(p, ptr) {
     if (!S.ok || !st.camStream || !video.videoWidth) return;
-    const W = overlay.clientWidth, H = overlay.clientHeight;
-    const q = camProjector(W, H).proj(p.az, p.elev);
+    const [W, H] = drittoWH();
+    const q = camProjector(W, H, undefined, undefined, st.giro).proj(p.az, p.elev);
     if (!q) return;
     if (Math.abs(q[0] - W / 2) > W / 6) { camNote('al.center'); return; }      /* ai lati l'errore del campo visivo falserebbe il risultato */
     closeCard();
@@ -1394,10 +1413,10 @@
     $('#btnAlignYes').disabled = over;
     $('#alignMsg').textContent = drag ? G.t('al.drag') : G.t(over ? 'al.limit' : 'al.value', { v: signed(al.val), i: signed(al.valI) });
   }
-  const alignProj = (W, H) => camProjector(W, H, correction() - set.offset + al.raw, al.rawI);
+  const alignProj = (W, H) => camProjector(W, H, correction() - set.offset + al.raw, al.rawI, st.giro);
   const alignPoint = pr => pr.proj(al.peak.az, al.peak.elev);     /* dove sta adesso il nome sullo schermo */
   function moveAlign(x, y) {
-    const W = overlay.clientWidth, H = overlay.clientHeight, pr = alignProj(W, H), q = alignPoint(pr);
+    const [W, H] = drittoWH(), pr = alignProj(W, H), q = alignPoint(pr);
     const dx = x - al.ptr.x, dy = y - al.ptr.y;
     al.ptr.x = x; al.ptr.y = y;
     if (!q) return;
@@ -1425,19 +1444,19 @@
     ctx.lineWidth = 1;
   }
   overlay.addEventListener('pointerdown', e => {
+    const d = dritto(e);
     if (al) {
       if (al.ptr) return;
       try { overlay.setPointerCapture(e.pointerId); } catch (er) { }
-      al.ptr = { id: e.pointerId, x: e.clientX, y: e.clientY }; renderAlign();
+      al.ptr = { id: e.pointerId, x: d.x, y: d.y }; renderAlign();
       return;
     }
     pressed = false;
     clearTimeout(press && press.t); press = null;
     if (!e.isPrimary) return;
-    const r = overlay.getBoundingClientRect();
-    const p = hitTest(st.camRects, e.clientX - r.left, e.clientY - r.top);
+    const p = hitTest(st.camRects, d.x, d.y);
     if (!p) return;
-    press = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY };
+    press = { id: e.pointerId, x: d.x, y: d.y, x0: d.x, y0: d.y };
     press.t = setTimeout(() => {
       const q = press; press = null; pressed = true;
       try { overlay.setPointerCapture(q.id); } catch (er) { }
@@ -1445,9 +1464,10 @@
     }, PRESS_MS);
   });
   overlay.addEventListener('pointermove', e => {
-    if (al) { if (al.ptr && al.ptr.id === e.pointerId) moveAlign(e.clientX, e.clientY); return; }
+    const d = dritto(e);
+    if (al) { if (al.ptr && al.ptr.id === e.pointerId) moveAlign(d.x, d.y); return; }
     if (!press || press.id !== e.pointerId) return;
-    press.x = e.clientX; press.y = e.clientY;
+    press.x = d.x; press.y = d.y;
     if (Math.hypot(press.x - press.x0, press.y - press.y0) > 10) { clearTimeout(press.t); press = null; }
   });
   function alignUp(e) {
@@ -1465,8 +1485,7 @@
 
   overlay.addEventListener('click', e => {
     if (al || pressed) { pressed = false; return; }
-    const r = overlay.getBoundingClientRect();
-    const hit = hitTest(st.camRects, e.clientX - r.left, e.clientY - r.top, st.camDots);
+    const d = dritto(e), hit = hitTest(st.camRects, d.x, d.y, st.camDots);
     if (hit) openCard(hit); else closeCard();
   });
 
@@ -1546,6 +1565,7 @@
   }
   function passo(t) {
     if (!cal.done) calibra();
+    segui(t);
     if (S.ok && $('#sensorGate').classList.contains('on')) updateGate();
     if (st.page === 'panorama') {
       if (st.follow && S.ok) {
@@ -1570,9 +1590,37 @@
   }
   window.addEventListener('resize', requestDraw);
   if (screen.orientation) screen.orientation.addEventListener('change', requestDraw);
-  /* app installata quando il manifest la teneva in verticale: la rotazione si sblocca da qui, senza reinstallarla */
-  if (screen.orientation && screen.orientation.lock && matchMedia('(display-mode: standalone)').matches) {
-    try { screen.orientation.lock('any').catch(() => { }); } catch (e) { }
+  /* ---------- Rotazione ----------
+     L'app segue come si tiene il telefono (gravità). Se lo schermo non gira da solo (rotazione automatica spenta, oppure app
+     installata quando il manifest la teneva in verticale) si chiede al sistema di girarlo; se non lo permette, nella
+     Fotocamera si girano nomi, profilo, scritte e foto (st.giro). */
+  const VERSO = { 0: 'portrait-primary', 90: 'landscape-primary', 270: 'landscape-secondary' };
+  const rot = { a: 0, t: 0, chiesto: null, no: !(screen.orientation && screen.orientation.lock) };
+  const chiedi = o => { try { return screen.orientation.lock(o); } catch (e) { return Promise.reject(e); } };
+  if (!rot.no && matchMedia('(display-mode: standalone)').matches) chiedi('any').catch(() => { });
+  function setGiro(g) {
+    if (g === st.giro) return;
+    st.giro = g; endAlign();
+    const c = $('#page-camera').classList; c.toggle('g90', g === 90); c.toggle('g270', g === 270);
+    requestDraw();
+  }
+  function segui(t) {
+    if (!S.ok) return;
+    const sch = S.screenAngle(), tipo = screen.orientation && screen.orientation.type;
+    if (tipo && /^portrait/.test(tipo) !== (sch % 180 === 0)) return;           /* tablet e PC: lo schermo nasce orizzontale */
+    /* quasi in piano non si capisce: resta com'era. Si cambia quando il telefono è entro 35° dalla nuova posizione */
+    if (Math.abs(S.Z[2]) < 0.85) {
+      const g = wrap360(Math.atan2(S.X[2], S.Y[2]) / DEG), n = [0, 90, 270].find(x => Math.abs(wrap180(g - x)) < 35);
+      if (n !== undefined && n !== rot.a) { rot.a = n; rot.t = t; rot.chiesto = null; }
+    }
+    if (t - rot.t < 400) return;
+    if (rot.a === sch) { setGiro(0); return; }
+    if (sch === 180) return;
+    if (!rot.no && rot.chiesto === null) {
+      const a = rot.a; rot.chiesto = t;
+      chiedi(VERSO[a]).catch(() => { rot.no = true; });
+    }
+    if (rot.no || t - rot.chiesto > 1200) setGiro(wrap360(rot.a - sch));
   }
 
   /* =================================================================

@@ -17,7 +17,7 @@
    Nei testi si puo' usare <b>...</b> per i nomi dei pulsanti. */
 window.MANUALE = {
     tool: 'il baldOcchiale',
-    versione: '1.01.053',
+    versione: '1.01.055',
 
     presentazione: {
         titolo: [`Che montagna è quella?`, `Which mountain is that?`],
@@ -80,7 +80,7 @@ window.MANUALE = {
         {
             titolo: [`Fotocamera`, `Camera`],
             righe: [
-                { testo: [`Tieni il dispositivo davanti a te, in verticale o in orizzontale, e inquadra le montagne: sopra l'immagine compaiono il profilo azzurro, i punti e i nomi. In alto leggi la direzione, l'inclinazione e, se attive, le correzioni manuali di declinazione (decl.) e inclinazione (incl.). Qui l'elevazione è sempre quella vera, da terra.`, `Hold the device in front of you, in portrait or landscape, and point it at the mountains: the light blue outline, the dots and the names appear over the picture. Direction, tilt and, if active, the manual declination (decl.) and tilt corrections are shown at the top. Here the elevation is always the real one, from the ground.`] },
+                { testo: [`Tieni il dispositivo davanti a te, in verticale o in orizzontale, e inquadra le montagne: sopra l'immagine compaiono il profilo azzurro, i punti e i nomi. In alto leggi la direzione, l'inclinazione e, se attive, le correzioni manuali di declinazione (decl.) e inclinazione (incl.). Qui l'elevazione è sempre quella vera, da terra. Se giri il dispositivo e lo schermo non ruota, si girano nomi, profilo, scritte e foto.`, `Hold the device in front of you, in portrait or landscape, and point it at the mountains: the light blue outline, the dots and the names appear over the picture. Direction, tilt and, if active, the manual declination (decl.) and tilt corrections are shown at the top. Here the elevation is always the real one, from the ground. If you turn the device and the screen does not rotate, names, outline, readings and photo rotate instead.`] },
                 { nome: [`Correzione automatica`, `Automatic correction`], testo: [`Tieni fermo il dispositivo sulle montagne per un paio di secondi: l'app confronta la linea del cielo nell'immagine con il profilo calcolato e, se li riconosce, corregge da sola direzione e altezza. In alto compare <b>profilo ✓</b>. Servono cielo sgombro dietro le creste e montagne oltre 3 km; nel dubbio non corregge niente. Le immagini restano sul dispositivo.`, `Hold the device still on the mountains for a couple of seconds: the app compares the skyline in the image with the computed outline and, if it recognizes it, corrects direction and height by itself. <b>skyline ✓</b> appears at the top. It needs clear sky behind the ridges and mountains beyond 3 km; when in doubt it corrects nothing. The images stay on the device.`] },
                 { passi: [`Se i nomi non combaciano`, `If the names are off`], lista: [
                     [`Allontanati da auto, ringhiere e altri metalli, poi muovi il dispositivo disegnando un 8: tara la bussola. Su iPhone tienilo anche un attimo in piano.`, `Move away from cars, railings and other metal, then move the device in a figure 8: this calibrates the compass. On iPhone also hold it flat for a moment.`],

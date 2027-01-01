@@ -263,6 +263,14 @@ body.in-setup .setup { padding-bottom: calc(20px + env(safe-area-inset-bottom));
 .fovslitta { position: relative; width: 44px; height: 170px; }
 .fovslitta input { position: absolute; left: 50%; top: 50%; width: 160px; height: 44px; margin: 0; transform: translate(-50%, -50%) rotate(-90deg); touch-action: none; cursor: pointer; }
 .fovctl .ctllabel { color: #fff; text-shadow: 0 0 3px #000, 0 0 6px #000; }
+/* telefono girato ma schermo fermo: le scritte si girano sul posto (js/baldocchiale.js, "Rotazione") */
+#page-camera.g90 .camhud { left: calc(100% - 26px); top: 50%; transform: translate(-50%, -50%) rotate(90deg); }
+#page-camera.g270 .camhud { left: 26px; top: 50%; transform: translate(-50%, -50%) rotate(-90deg); }
+#page-camera.g90:not(.a-sx) .camhud { left: calc(100% - 82px); }
+#page-camera.g270.a-sx .camhud { left: 82px; }
+#page-camera.g90 :is(.zval, .fovctl .ctllabel) { transform: rotate(90deg); }
+#page-camera.g270 :is(.zval, .fovctl .ctllabel) { transform: rotate(-90deg); }
+#page-camera:is(.g90, .g270) .fovctl .ctllabel { margin-top: 18px; }
 /* pulsante di scatto */
 .shotbtn {
   position: absolute; left: 50%; bottom: 64px; transform: translateX(-50%); z-index: 6;
